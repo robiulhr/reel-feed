@@ -5234,3 +5234,14 @@ a,
     background: var(--panel-2);
   }
 }
+
+/* The Shorts player's buttons change with every video (saved, note, topic, …): they must switch at once,
+   not fade, or the top and bottom bars seem to blink while you swipe. */
+.top button,
+.top .chip,
+.act,
+.note-chip,
+.topic-chip,
+.tabbar button {
+  transition: none;
+}
