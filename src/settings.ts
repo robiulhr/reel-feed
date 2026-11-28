@@ -49,11 +49,16 @@ export function renderAbout(body: HTMLElement, opts: { showTips: () => void }) {
     link("https://policies.google.com/privacy", "Google Privacy Policy"),
     ".",
   );
+  const own = el(
+    "p",
+    "ch-note",
+    "The feed order (For You, Trending…), the topics and the scores are worked out by this app from YouTube’s public numbers. They are this app’s own, not YouTube’s.",
+  );
   const priv = el("p", "ch-note");
   priv.append(
     "Privacy: your history, saved videos, notes, lists and settings stay on this device. If you sign in to Sync, they are also stored in this app’s own private sync storage, behind the password. The app has no ads, no analytics and no tracking of its own, and shares nothing with anyone. YouTube may set its own cookies while its player is on screen. Menu → About lets you reset or erase it.",
   );
-  legal.append(el("h3", "u-h", "Terms & privacy"), yt, priv);
+  legal.append(el("h3", "u-h", "Terms & privacy"), yt, own, priv);
   body.append(legal);
 
   const builtAt = new Date(__BUILD__);
