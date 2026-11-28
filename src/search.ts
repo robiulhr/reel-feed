@@ -141,7 +141,7 @@ function renderSearch(body: HTMLElement, app: AppApi) {
         el(
           "p",
           "ch-note",
-          `Searches the ${app.ds.videos.length.toLocaleString()} videos in your library — titles, channels and pages, categories, your notes and your topics. Words match from the start, so “pric” finds “price”.`,
+          `Searches the ${(app.ds.videos.length + (longDs?.videos.length ?? 0)).toLocaleString()} videos in your library — titles, channels and pages, categories, your notes and your topics. Words match from the start, so “pric” finds “price”.`,
         ),
       );
       return;

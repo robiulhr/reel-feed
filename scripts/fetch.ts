@@ -291,6 +291,9 @@ function percentiles(values: number[]) {
   return out;
 }
 
+/** YouTube's rule for other people's channels: stored numbers are refreshed or deleted within 30 days. A video whose numbers are older (a refresh that could not run) is left out of the file until it has been refreshed. */
+const MAX_STALE = 28 * DAY;
+
 /** How often a Short's stats are refreshed, by age. */
 function statsInterval(ageSec: number) {
   if (ageSec < 7 * DAY) return 0; // every run
@@ -553,7 +556,7 @@ async function main() {
 
     const vids = ch.known
       .map((id) => [id, cache.videos[id]] as const)
-      .filter((x): x is readonly [string, CachedVideo] => Boolean(x[1]?.emb));
+      .filter((x): x is readonly [string, CachedVideo] => Boolean(x[1]?.emb) && !(x[1].s && now - x[1].s > MAX_STALE));
     if (!vids.length) {
       noShorts.push(`${c.name} (${c.handle})`);
       outChannels.push({ ...base, st: "noShorts" });

@@ -32,6 +32,8 @@ const OUT_DIR = join(ROOT, "public", "data");
 const OUT_FILE = join(OUT_DIR, "long.json");
 
 const DAY = 86400;
+/** YouTube's rule for other people's channels: stored numbers are refreshed or deleted within 30 days. A video whose numbers are older is left out of the file until it has been refreshed. */
+const MAX_STALE = 28 * DAY;
 /** `npm run fetch:long -- --limit=3` tries only the first 3 channels (a cheap test run; its file is only for looking at). */
 const LIMIT = Number(process.argv.find((a) => a.startsWith("--limit="))?.slice(8)) || 0;
 const MAX_UNITS = 3000; // this run's share of the daily quota
@@ -261,6 +263,7 @@ async function main() {
       const v = cache.videos[id];
       return !v || now - v.s >= statsInterval(now - v.p);
     });
+    needStats.sort((a, b) => (cache.videos[a]?.s ?? 0) - (cache.videos[b]?.s ?? 0)); // the stalest first, so a run that stops early never leaves the oldest numbers behind
     console.log(`Long videos: updating ${needStats.length} of ${owner.size} (${newCount} new)...`);
     const missing = new Set(needStats);
     await pool(chunk(needStats, 50), CONCURRENCY, async (batch) => {
@@ -311,7 +314,9 @@ async function main() {
     const state = cache.channels[c.handle];
     const vids = (state?.known ?? [])
       .map((vid) => [vid, cache.videos[vid]] as const)
-      .filter((x): x is readonly [string, LongVideo] => Boolean(x[1]?.emb) && x[1].dur >= MIN_SECONDS);
+      .filter(
+        (x): x is readonly [string, LongVideo] => Boolean(x[1]?.emb) && x[1].dur >= MIN_SECONDS && !(x[1].s && now - x[1].s > MAX_STALE),
+      );
     if (!vids.length) continue;
     const userCats = normCats(c.cats, c.cat);
     const med = median(vids.map(([, v]) => v.v));
