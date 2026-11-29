@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { buildQueue } from "../../src/rank";
+import { buildQueue, whyOf } from "../../src/rank";
 import { emptyShared, migrateLocal, type State } from "../../src/store";
 import { makeDataset, NOW } from "../fixtures/data";
 import type { Dataset } from "../../src/types";
@@ -70,5 +70,28 @@ describe("ranking (buildQueue)", () => {
     const first = buildQueue(ds, st, opts(), 10).items.map((s) => s.id);
     const second = buildQueue(ds, st, opts(first), 10).items.map((s) => s.id);
     expect(second.some((id) => first.includes(id))).toBe(false);
+  });
+
+  it("says why each Short was picked, and still works with a watch history and saved Shorts", () => {
+    const [a, b] = ds.videos;
+    st.hist = [
+      { id: a.id, at: NOW - 100, f: 1 },
+      { id: b.id, at: NOW - 200, f: 0.1 },
+    ];
+    st.saved = [a.id];
+    st.seen = { [a.id]: NOW - 100, [b.id]: NOW - 200 };
+    const { items } = buildQueue(ds, st, opts(), 20);
+    expect(items.length).toBeGreaterThan(0);
+    for (const s of items) expect(whyOf(s)).toBeTruthy();
+    expect(items.some((s) => s.id === a.id || s.id === b.id)).toBe(false);
+  });
+
+  it("never runs more than 3 Shorts of one topic in a row when there is a choice", () => {
+    const { items } = buildQueue(ds, st, opts(), 30);
+    let run = 1;
+    for (let i = 1; i < items.length; i++) {
+      run = items[i].k[0] === items[i - 1].k[0] ? run + 1 : 1;
+      expect(run).toBeLessThanOrEqual(4); // (3, plus the explore slot can add one)
+    }
   });
 });

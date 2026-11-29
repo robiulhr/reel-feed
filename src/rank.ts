@@ -37,10 +37,52 @@ export function feedFilter(ds: Dataset, st: FilterState): (s: Short) => boolean 
   };
 }
 
+const STOP = new Set(
+  "the and for with that this from your you are was were how why what who when into about they them their have has not but all can will its our out one more than just get got best".split(
+    " ",
+  ),
+);
+const words = (t: string): string[] => [
+  ...new Set(
+    t
+      .toLowerCase()
+      .replace(/https?:\/\/\S+/g, " ")
+      .split(/[^\p{L}\p{M}\p{N}]+/u)
+      .filter((w) => w.length > 2 && !STOP.has(w) && !/^\d+$/.test(w)),
+  ),
+];
+
+/** Why a Short was picked (shown in its ⋯ menu). */
+const why = new WeakMap<Short, string>();
+export const whyOf = (s: Short) => why.get(s);
+
+/**
+ * What you like, from how you watched: words of the Shorts you watched to the end or saved count for, words of the
+ * ones you left within seconds count against (recent ones count more). Positive and negative, per word.
+ */
+function taste(ds: Dataset, st: State): Map<string, number> {
+  const byId = new Map<string, Short>();
+  const hist = st.hist.slice(0, 300);
+  const wanted = new Set<string>([...st.saved, ...hist.map((h) => h.id)]);
+  for (const s of ds.videos) if (wanted.has(s.id)) byId.set(s.id, s);
+  const w = new Map<string, number>();
+  const add = (s: Short | undefined, weight: number) => {
+    if (!s || !weight) return;
+    for (const t of words(s.t)) w.set(t, (w.get(t) ?? 0) + weight);
+  };
+  hist.forEach((h, i) => {
+    const recent = 1 - (i / 300) * 0.6; // newest 1.0 … oldest 0.4
+    add(byId.get(h.id), (h.f >= 0.5 ? h.f : h.f < 0.3 ? -0.7 : 0) * recent);
+  });
+  for (const id of st.saved) add(byId.get(id), 1.5);
+  return w;
+}
+
 /**
  * Picks the next batch of Shorts.
- * For You blends: outlier (views vs the channel's usual), engagement, trending speed,
- * freshness, topic relevance, what you've liked, plus a little randomness.
+ * For You blends: outlier (views vs the channel's usual), engagement, trending speed, freshness, topic relevance,
+ * what you've liked (channels, topics and the words of what you watched), a little randomness — then it makes room
+ * for channels you haven't seen much, rests channels you just watched, and keeps a topic from running on.
  */
 export function buildQueue(
   ds: Dataset,
@@ -65,6 +107,8 @@ export function buildQueue(
     recycled = pool.length > 0;
   }
 
+  const plain = st.tab === "newest" || st.tab === "top";
+  const forYou = !plain && st.tab !== "trending" && st.tab !== "popular";
   const score = (s: Short): number => {
     const ageDays = Math.max(0, (now - s.p) / 86400);
     const fresh = Math.exp(-ageDays / 10);
@@ -82,28 +126,93 @@ export function buildQueue(
         const ch = ds.channels[s.ch];
         const aff = 0.5 + 0.5 * Math.tanh((st.affCh[ch.h] ?? 0) / 4 + (st.affCat[videoCats(s, st)[0] ?? "none"] ?? 0) / 8);
         const isNew = s.p > opts.prevVisit ? 0.15 : 0;
-        return 0.28 * s.o + 0.14 * s.e + 0.14 * s.tr + 0.12 * fresh + 0.12 * s.r + 0.2 * aff + isNew + fit(s) + Math.random() * 0.18;
+        return 0.28 * s.o + 0.14 * s.e + 0.14 * s.tr + 0.12 * fresh + 0.12 * s.r + 0.3 * aff + isNew + fit(s) + Math.random() * 0.3;
       }
     }
   };
 
-  const ranked = pool
-    .map((s) => ({ s, k: score(s) }))
-    .sort((a, b) => b.k - a.k)
-    .slice(0, Math.max(400, n * 10))
-    .map((x) => x.s);
+  let scored = pool.map((s) => ({ s, k: score(s) })).sort((a, b) => b.k - a.k);
 
-  return { items: diversify(ranked, n, opts.lastCh), recycled };
+  // how many of each channel you saw lately / ever
+  const everSeen = new Map<number, number>();
+  if (forYou) {
+    const recentSeen = new Map<number, number>();
+    const since = now - 3 * 86400;
+    for (const s of ds.videos) {
+      const at = st.seen[s.id];
+      if (!at) continue;
+      everSeen.set(s.ch, (everSeen.get(s.ch) ?? 0) + 1);
+      if (at >= since) recentSeen.set(s.ch, (recentSeen.get(s.ch) ?? 0) + 1);
+    }
+    // a second look at the best 1500: your taste (words) and a rest for channels you just watched
+    const likes = taste(ds, st);
+    const top = scored.slice(0, 1500);
+    for (const x of top) {
+      const ws = words(x.s.t);
+      let t = 0;
+      for (const w of ws) t += likes.get(w) ?? 0;
+      const sim = ws.length ? Math.tanh(t / (2 + Math.sqrt(ws.length))) : 0;
+      x.k += 0.3 * sim - 0.05 * Math.min(10, recentSeen.get(x.s.ch) ?? 0);
+      if (sim > 0.25) why.set(x.s, "Like Shorts you watched or saved");
+    }
+    top.sort((a, b) => b.k - a.k);
+    scored = [...top, ...scored.slice(1500)];
+  }
+
+  // no channel more than 8 times among the 400 candidates (the same few channels would fill the feed)
+  const perCh = new Map<number, number>();
+  const ranked: Short[] = [];
+  for (const x of scored) {
+    if (ranked.length >= Math.max(400, n * 10)) break;
+    const c = perCh.get(x.s.ch) ?? 0;
+    if (c >= 8 && !plain) continue;
+    perCh.set(x.s.ch, c + 1);
+    ranked.push(x.s);
+    if (forYou && !why.has(x.s))
+      why.set(
+        x.s,
+        x.s.o > 0.5 ? "Doing better than usual for its channel" : x.s.tr > 0.5 ? "Trending now" : "A good match for your filters",
+      );
+  }
+
+  const items = diversify(ranked, n, opts.lastCh);
+
+  // about 1 in 5: a good Short of a channel you have hardly seen, so the feed keeps widening
+  if (forYou && items.length >= 5) {
+    const used = new Set(items.map((s) => s.id));
+    const fresh = pool.filter((s) => (everSeen.get(s.ch) ?? 0) <= 2 && s.o > 0.3 && !used.has(s.id));
+    const picks: Short[] = [];
+    const seenCh = new Set<number>();
+    for (let i = 0; i < 40 && fresh.length && picks.length < Math.ceil(n / 5); i++) {
+      const s = fresh[Math.floor(Math.random() * fresh.length)];
+      if (seenCh.has(s.ch)) continue;
+      seenCh.add(s.ch);
+      picks.push(s);
+    }
+    picks.forEach((s, i) => {
+      const at = Math.min(items.length, 3 + i * 5);
+      if (s.ch === items[at - 1]?.ch || s.ch === items[at]?.ch) return;
+      why.set(s, "Something new: a channel you haven't seen much of");
+      items.splice(at, 0, s);
+    });
+    items.length = Math.min(items.length, n);
+  }
+  return { items, recycled };
 }
 
-/** Never the same channel twice in a row, and at most 3 per channel in any run of 20. */
+/** Never the same channel twice in a row, at most 3 per channel in any run of 20, and a topic not more than 3 times in a row. */
 function diversify(list: Short[], n: number, lastCh?: number): Short[] {
   const out: Short[] = [];
   const rest = [...list];
+  const topic = (s: Short) => s.k[0];
   while (out.length < n && rest.length) {
     const prev = out.length ? out[out.length - 1].ch : lastCh;
     const recent = out.slice(-20);
-    let pick = rest.findIndex((s) => s.ch !== prev && recent.filter((r) => r.ch === s.ch).length < 3);
+    const run = out.slice(-3);
+    const topicRun = run.length === 3 && run.every((r) => topic(r) === topic(run[0])) ? topic(run[0]) : undefined;
+    const ok = (s: Short) => s.ch !== prev && recent.filter((r) => r.ch === s.ch).length < 3;
+    let pick = rest.findIndex((s) => ok(s) && (topicRun === undefined || topic(s) !== topicRun));
+    if (pick < 0) pick = rest.findIndex(ok);
     // Few channels to choose from: relax "max 3 per 20" but still never repeat the previous channel.
     if (pick < 0) pick = rest.findIndex((s) => s.ch !== prev);
     if (pick < 0) pick = 0; // only one channel left at all

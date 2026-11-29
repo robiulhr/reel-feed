@@ -6,7 +6,7 @@
 import { type CatId, catInfo, catLabel, GROUPS, type GroupId, groupCats, groupInfo, groupOf, type Lang } from "./categories";
 import { pickCategories } from "./catpicker";
 import { bindFilterBar, LANG_OPTS, renderFilterBar, WINS } from "./filters";
-import { videoCats } from "./rank";
+import { videoCats, whyOf } from "./rank";
 import { act, persist, state } from "./store";
 import { renderChannelsPanel, showFacebook } from "./channels";
 import { renderUsagePanel } from "./usage";
@@ -564,6 +564,15 @@ function bindSheet() {
 function renderSheetFor(s: Short) {
   const b = (a: string) => els.moreSheet.querySelector<HTMLButtonElement>(`button[data-a="${a}"]`);
   const fb = !!s.fb;
+  let whyEl = els.moreSheet.querySelector<HTMLElement>("#whyLine");
+  if (!whyEl) {
+    whyEl = el("p", "ch-note");
+    whyEl.id = "whyLine";
+    els.moreSheet.querySelector(".sheet-inner")?.prepend(whyEl);
+  }
+  const reason = whyOf(s);
+  whyEl.hidden = !reason;
+  whyEl.textContent = reason ? `Why you see this: ${reason}` : "";
   const page = fbPageOf(state, s, feed.ds.channels[s.ch]?.h ?? "");
   const open = b("open");
   if (open) open.textContent = fb ? "↗ Open video on Facebook" : "↗ Open on YouTube";
