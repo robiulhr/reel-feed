@@ -112,4 +112,26 @@ test.describe("topics", () => {
     await page.waitForTimeout(500);
     expect(await wcagProblems(page), "topic page").toEqual([]);
   });
+
+  test("what you were writing comes back after the page reloads (and is gone once you save it)", async ({ app: page }) => {
+    await closeTips(page);
+    await page.locator("#noteBtn").click();
+    await page.locator(".dlg").getByLabel("Your note on this video").fill("half a thought about the hook");
+    await reload(page);
+    await closeTips(page);
+    await page.locator("#noteBtn").click();
+    await expect(page.locator(".dlg").getByLabel("Your note on this video")).toHaveValue("half a thought about the hook");
+    await page.locator(".dlg").getByRole("button", { name: "Save", exact: true }).click();
+    await expect(page.locator(".dlg")).toBeHidden();
+    await page.locator("#noteBtn").click(); // the saved note is there; the draft is gone
+    await expect(page.locator(".dlg").getByLabel("Your note on this video")).toHaveValue("half a thought about the hook");
+    await page.locator(".dlg").getByRole("button", { name: "Close" }).click();
+    await menuPage(page, "topics");
+    const name = page.locator("#panelBody").getByLabel("Name of a new topic");
+    await name.fill("Half written");
+    await reload(page);
+    await closeTips(page);
+    await menuPage(page, "topics");
+    await expect(page.locator("#panelBody").getByLabel("Name of a new topic")).toHaveValue("Half written");
+  });
 });

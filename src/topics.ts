@@ -6,6 +6,7 @@
  */
 import type { AppApi } from "./app";
 import { ago, btn, el } from "./dom";
+import { clearDraft, keepDraft } from "./draft";
 import { feed, playList, renderTopic, savedShort } from "./feed";
 import { matchInLibrary, openTopicSearch, suggestWords, textSimilarity } from "./similar";
 import { act, noteOf, state } from "./store";
@@ -154,6 +155,7 @@ function renderList(body: HTMLElement, rerender: () => void, app: AppApi) {
   );
   const form = el("form", "ch-add-form");
   const input = line("A topic, like “price war” or “Nike’s Jordan deal”", "Name of a new topic");
+  keepDraft(input, "new-topic");
   const go = btn("＋ Start", () => {}, "btn sm primary");
   go.type = "submit";
   form.append(input, go);
@@ -161,6 +163,7 @@ function renderList(body: HTMLElement, rerender: () => void, app: AppApi) {
     e.preventDefault();
     const name = input.value.trim();
     if (!name) return;
+    clearDraft("new-topic");
     view.open = createTopic(name, [name]);
     view.more = 10;
     rerender();
@@ -332,9 +335,11 @@ function renderDetail(body: HTMLElement, rerender: () => void, app: AppApi, t: T
   const notes = el("section", "topic-sec");
   notes.append(el("h4", "u-h", `Notes · ${t.notes.length}`));
   const area = textBox("Write what you found: an angle, a fact, a hook, a question, a line for the script…", "A new note on this topic");
+  keepDraft(area, `topic-note:${t.id}`);
   const addNote = () => {
     const x = area.value.trim();
     if (!x) return;
+    clearDraft(`topic-note:${t.id}`);
     act({ t: "topicNote", id: t.id, n: { i: newId(), x, at: now() } });
     rerender();
   };

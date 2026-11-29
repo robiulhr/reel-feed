@@ -4,6 +4,7 @@
  * Loaded only when used (its own small file).
  */
 import { ago, btn, el, fmtTime } from "./dom";
+import { clearDraft, keepDraft } from "./draft";
 import { feed, playList, renderNote, savedShort } from "./feed";
 import { playback, pool } from "./player";
 import { MAX_NOTE, noteOf, state, writeNote } from "./store";
@@ -39,6 +40,7 @@ export async function editNote(id: string, title: string): Promise<void> {
   area.setAttribute("aria-label", "Your note on this video");
   area.dataset.ownEnter = "1"; // Enter makes a new line here
   const count = el("span", "ch-note note-count");
+  keepDraft(area, `note:${id}`, true);
   const upd = () => {
     count.textContent = `${area.value.length} / ${MAX_NOTE}`;
   };
@@ -77,6 +79,7 @@ export async function editNote(id: string, title: string): Promise<void> {
   await confirmDialog({ title: "📝 Note", extra: box, confirm: "Save", cancel: "Close", variant: "sheet", onOpen: () => area.focus() });
 
   const text = area.value.trim();
+  clearDraft(`note:${id}`);
   if (text !== before.trim()) {
     writeNote(id, text, title);
     toast(

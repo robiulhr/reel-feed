@@ -53,13 +53,22 @@ import { startExtBridge } from "./extbridge";
 import { openBulkAdd } from "./manual"; // Facebook videos you added: the Add dialog, the Added page, a page's screen
 
 /** Background sync brought changes from another device. */
+/** Is something being written in the open panel (a note, a topic, a search…)? Redrawing it would wipe the text and jump to the top. */
+function writingInPanel() {
+  const fields = els.panelBody.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(
+    "textarea, input[type=text], input[type=search], input:not([type])",
+  );
+  return [...fields].some((f) => f === document.activeElement || f.value.trim() !== "");
+}
+
 function onSyncUpdate() {
   refreshManual();
   renderSave();
   onFeedChange();
   // Don't rebuild the Channels/History panels on background syncs — it would wipe what you're typing.
   const tab = currentPanelTab();
-  if (!els.panel.hidden && !["channels", "history"].includes(tab) && (tab !== "sync" || sync.isConnected())) renderPanel();
+  if (!els.panel.hidden && !["channels", "history"].includes(tab) && (tab !== "sync" || sync.isConnected()) && !writingInPanel())
+    renderPanel();
 }
 
 async function boot() {
