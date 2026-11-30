@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { makeDataset } from "../fixtures/data";
-import { closeTips, expect, login, menuPage, player, reload, swipe, test } from "./fixtures";
+import { closeTips, expect, gotoStart, login, menuPage, player, reload, settled, swipe, test } from "./fixtures";
 
 test.describe("layout", () => {
   test("fits the screen: no sideways scrolling, ↻ and ☰ always reachable", async ({ app: page }) => {
@@ -475,5 +475,25 @@ test.describe("saved, undo and backups", () => {
     await expect(page.locator("#toast")).toContainText("Restored");
     await menuPage(page, "saved");
     await expect(body.locator(".grid .card")).toHaveCount(2);
+  });
+});
+
+test.describe("Most viewed: carrying on from where you got to", () => {
+  test("after a reload it continues from your place (not #1) and Start over goes back to the top", async ({ app: page }) => {
+    await closeTips(page);
+    await page.locator('#tabs [data-tab="top"]').click();
+    await expect(page.locator('#tabs [data-tab="top"]')).toHaveAttribute("aria-pressed", "true");
+    await page.waitForTimeout(500);
+    const first = (await player(page))?.vid;
+    for (let i = 0; i < 5; i++) await swipe(page, "up");
+    const reached = (await player(page))?.vid;
+    expect(reached).not.toBe(first);
+    await settled(page);
+    await gotoStart(page); // opening the app again at its start address (a reload would stay on the Short's own address)
+    await expect(page.locator("#toast")).toContainText("Continuing from #");
+    const resumed = (await player(page))?.vid;
+    expect(resumed).not.toBe(first); // not the same ones again from the top
+    await page.locator("#toast").getByRole("button", { name: "Start over" }).click();
+    await expect.poll(async () => (await player(page))?.vid).toBe(first);
   });
 });

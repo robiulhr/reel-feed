@@ -3,7 +3,8 @@
  * (a channel, "More like this", History, Saved), and swapping in newer data.
  */
 import { catInfo, normCats } from "./categories";
-import { buildQueue, isGuessed, videoCats } from "./rank";
+import { buildQueue, isGuessed, placeOf, videoCats } from "./rank";
+import { resumable, resumeClear, resumeGet, resumeKey, resumeSet } from "./resume";
 import { act, learn, noteOf, state } from "./store";
 import { openChannel } from "./explore";
 import { historyShorts } from "./history";
@@ -70,10 +71,46 @@ export function finishCurrent() {
 }
 
 // ---------- moving through the feed ----------
+/** Carrying on from where you got to, in Most viewed / Breakouts: set when a list starts, kept until the next start. */
+let after: { id: string; k: number } | undefined;
+let skipResume = false; // "Start over" was tapped
+
+function startOfList() {
+  after = undefined;
+  if (skipResume) {
+    skipResume = false;
+    return;
+  }
+  if (feed.ctx || !resumable(state)) return;
+  const r = resumeGet(resumeKey(state));
+  if (!r || r.n < 3) return;
+  after = { id: r.id, k: r.k };
+  toast(
+    `Continuing from #${r.n} — the ones you passed are skipped`,
+    {
+      label: "Start over",
+      run: () => {
+        resumeClear(resumeKey(state));
+        skipResume = true;
+        resetFeed();
+      },
+    },
+    8000,
+  );
+}
+
 function refill() {
+  if (!feed.history.length && !feed.queue.length) startOfList();
   const exclude = new Set([...feed.history.map((s) => s.id), ...feed.queue.map((s) => s.id)]);
   const last = feed.queue.at(-1) ?? feed.history.at(-1);
-  const { items, recycled } = buildQueue(feed.ds, state, { prevVisit: state.prevVisit, exclude, lastCh: last?.ch }, 30);
+  const { items, recycled } = buildQueue(feed.ds, state, { prevVisit: state.prevVisit, exclude, lastCh: last?.ch, after }, 30);
+  if (after && !items.length && !feed.queue.length) {
+    // you reached the end of this list: next time starts from the top
+    resumeClear(resumeKey(state));
+    after = undefined;
+    toast("You've been through all of this list — starting from the top");
+    return refill();
+  }
   feed.queue.push(...items);
   if (recycled && items.length) toast("You've seen everything here — showing them again");
 }
@@ -354,6 +391,10 @@ function show(s: Short) {
   renderTopic();
   if (feed.ctx) renderCtxBar();
   setFeed(s.id); // the address follows the Short on screen (refresh / share keeps it)
+  if (!feed.ctx && resumable(state)) {
+    const p = placeOf(feed.ds, state, s);
+    if (p) resumeSet(resumeKey(state), { id: s.id, n: p.n, k: p.k, at: Date.now() });
+  }
   announce(`${ch?.n ? `${ch.n}: ` : ""}${s.t}`);
 
   state.lastActive = Math.floor(nowSec());

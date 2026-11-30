@@ -35,6 +35,7 @@ const OUT_FILE = join(OUT_DIR, "shorts.json");
 
 const DEEP = process.argv.includes("--deep");
 const MAX_PAGES = DEEP ? 20 : 4; // 50 Shorts per page
+const BIG_VIEWS = 1_000_000; // Shorts at or above this are always kept
 const KEEP_PER_CHANNEL = 150; // best older Shorts kept per channel
 const KEEP_RECENT_DAYS = 60; // every Short newer than this is kept
 const CACHE_PER_CHANNEL = 400; // older Shorts beyond a channel's best 400 are dropped from the cache
@@ -581,10 +582,11 @@ async function main() {
         .slice(0, KEEP_PER_CHANNEL)
         .map((s) => s.id),
     );
-    const kept = scored.filter((s) => best.has(s.id) || s.ageDays <= KEEP_RECENT_DAYS);
+    // (a Short with 1M+ views stays whatever its score: the channel's 150 best by "better than usual" would drop big old ones)
+    const kept = scored.filter((s) => best.has(s.id) || s.ageDays <= KEEP_RECENT_DAYS || s.v.v >= BIG_VIEWS);
     // Cache pruning: beyond the channel's best CACHE_PER_CHANNEL, old Shorts leave the cache
     const ranked = [...scored].sort((a, b) => b.o + b.tr - (a.o + a.tr));
-    const drop = ranked.slice(CACHE_PER_CHANNEL).filter((s) => s.ageDays > KEEP_RECENT_DAYS && !best.has(s.id));
+    const drop = ranked.slice(CACHE_PER_CHANNEL).filter((s) => s.ageDays > KEEP_RECENT_DAYS && !best.has(s.id) && s.v.v < BIG_VIEWS);
     if (drop.length) {
       const ids = new Set(drop.map((s) => s.id));
       for (const id of ids) delete cache.videos[id];

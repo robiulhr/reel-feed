@@ -87,7 +87,7 @@ function taste(ds: Dataset, st: State): Map<string, number> {
 export function buildQueue(
   ds: Dataset,
   st: State,
-  opts: { prevVisit: number; exclude: Set<string>; lastCh?: number },
+  opts: { prevVisit: number; exclude: Set<string>; lastCh?: number; after?: { id: string; k: number } },
   n: number,
 ): { items: Short[]; recycled: boolean } {
   const now = Date.now() / 1000;
@@ -138,6 +138,12 @@ export function buildQueue(
   };
 
   let scored = pool.map((s) => ({ s, k: score(s) })).sort((a, b) => b.k - a.k);
+  // carrying on from where you got to (Most viewed / Breakouts): everything up to that Short is left out
+  if (opts.after && (st.tab === "top" || breakouts)) {
+    const at = opts.after;
+    const i = scored.findIndex((x) => x.s.id === at.id);
+    scored = i >= 0 ? scored.slice(i + 1) : scored.filter((x) => x.k < at.k);
+  }
 
   // how many of each channel you saw lately / ever
   const everSeen = new Map<number, number>();
@@ -226,4 +232,16 @@ function diversify(list: Short[], n: number, lastCh?: number): Short[] {
     out.push(rest.splice(pick, 1)[0]);
   }
   return out;
+}
+
+/** Where a Short stands in Most viewed / Breakouts under your filters (#n) and its score; null on the other orders. */
+export function placeOf(ds: Dataset, st: State, s: Short): { n: number; k: number } | null {
+  if (st.tab !== "top" && st.tab !== "popular") return null;
+  const passes = feedFilter(ds, st);
+  const pop = st.tab === "popular";
+  const key = (x: Short) => (pop ? x.o : x.v);
+  const k = key(s);
+  let n = 1;
+  for (const x of ds.videos) if ((!pop || x.v >= 1000) && key(x) > k && passes(x)) n++;
+  return { n, k };
 }

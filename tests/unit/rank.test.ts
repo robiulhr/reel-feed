@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { buildQueue, whyOf } from "../../src/rank";
+import { buildQueue, whyOf, placeOf } from "../../src/rank";
 import { emptyShared, migrateLocal, type State } from "../../src/store";
 import { makeDataset, NOW } from "../fixtures/data";
 import type { Dataset } from "../../src/types";
@@ -110,6 +110,21 @@ describe("ranking (buildQueue)", () => {
     st.seen[best.id] = Date.now() / 1000;
     const again = buildQueue(ds, st, opts(), 1).items[0];
     expect(again.id).toBe(best.id);
+  });
+
+  it("carrying on from a place: Most viewed starts right after that Short, and its place number matches", () => {
+    st.tab = "top";
+    const all = buildQueue(ds, st, opts(), 12).items;
+    const mark = all[4];
+    const p = placeOf(ds, st, mark);
+    expect(p?.n).toBeGreaterThanOrEqual(1);
+    expect(p?.n).toBeLessThanOrEqual(5); // (equal view counts share a place)
+    const o = { ...opts(), after: { id: mark.id, k: p?.k ?? 0 } };
+    const next = buildQueue(ds, st, o, 3).items;
+    expect(next.map((s) => s.id)).toEqual(all.slice(5, 8).map((s) => s.id));
+    // that Short is gone from the library: its score still finds the place (only Shorts below it come)
+    const gone = buildQueue(ds, st, { ...opts(), after: { id: "missing", k: p?.k ?? 0 } }, 6).items;
+    for (const s of gone) expect(s.v).toBeLessThan(p?.k ?? 0);
   });
 
   it("Breakouts is exactly by views vs the channel's usual, only 1,000+ views, at most 3 per channel", () => {
