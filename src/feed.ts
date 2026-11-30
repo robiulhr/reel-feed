@@ -89,6 +89,14 @@ function startOfList() {
   tellResume = r.n; // said when the first Short is on screen (the feed may be built while Home is showing)
 }
 
+/** Most viewed / Breakouts: forget your place and go back to #1 (tap the order you are already on). */
+export function backToFirst() {
+  resumeClear(resumeKey(state));
+  skipResume = true;
+  resetFeed();
+  toast("Back at #1");
+}
+
 /** "Continuing from #6 · Start over": where Most viewed / Breakouts picked up (shown in the feed and on Home). */
 export function resumeNote(n: number, what = "") {
   toast(

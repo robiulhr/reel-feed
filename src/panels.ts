@@ -19,6 +19,7 @@ import { els, thumb } from "./view";
 import { playback, pool } from "./player";
 import {
   app,
+  backToFirst,
   channelsCtx,
   exploreCurrent,
   feed,
@@ -674,7 +675,12 @@ function bindTopBar() {
   bindFilterBar();
   els.tabs.setAttribute("aria-label", "Feed");
   const pickTab = (tab: Tab | undefined) => {
-    if (!tab || tab === state.tab) return;
+    if (!tab) return;
+    if (tab === state.tab) {
+      // tapping Most viewed / Breakouts again goes back to #1 (it otherwise carries on from where you got to)
+      if (tab === "top" || tab === "popular") backToFirst();
+      return;
+    }
     state.tab = tab;
     persist();
     renderControls();
@@ -694,7 +700,7 @@ function bindTopBar() {
       ...Array.from(els.tabs.querySelectorAll<HTMLButtonElement>("button")).map((t) => {
         const on = t.dataset.tab === state.tab;
         const b = btn(
-          t.textContent ?? "",
+          on && (t.dataset.tab === "top" || t.dataset.tab === "popular") ? `${t.textContent} · back to #1` : (t.textContent ?? ""),
           () => {
             closeSort();
             pickTab(t.dataset.tab as Tab);

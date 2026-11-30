@@ -502,4 +502,18 @@ test.describe("Most viewed: carrying on from where you got to", () => {
     await page.locator("#toast").getByRole("button", { name: "Start over" }).click();
     await expect(card).toHaveAttribute("href", new RegExp(`/v/${first}$`)); // Start over: from the top again
   });
+
+  test("tapping the order you are already on (Most viewed) goes back to #1", async ({ app: page }) => {
+    await closeTips(page);
+    await page.locator('#tabs [data-tab="top"]').click();
+    await page.waitForTimeout(500);
+    const first = (await player(page))?.vid;
+    for (let i = 0; i < 5; i++) await swipe(page, "up");
+    await settled(page);
+    await gotoStart(page);
+    await expect(page.locator("#toast")).toContainText("Continuing from #");
+    await page.locator('#tabs [data-tab="top"]').click();
+    await expect(page.locator("#toast")).toContainText("Back at #1");
+    await expect.poll(async () => (await player(page))?.vid).toBe(first);
+  });
 });
