@@ -9,7 +9,7 @@ import { longNow } from "./data";
 import { el } from "./dom";
 import { app, feed, resetFeed } from "./feed";
 import { feedFilter, videoCats } from "./rank";
-import { persist, state } from "./store";
+import { persist, type Src, state } from "./store";
 import type { Dataset, Win } from "./types";
 import { confirmDialog, toast } from "./ui";
 import { listById, listLabel, listSize, manageLists } from "./lists";
@@ -31,6 +31,11 @@ export const VIEW_OPTS: [string, string][] = [
   ["100000", "100K+"],
   ["1000000", "1M+"],
 ];
+export const SRC_OPTS: [Src, string][] = [
+  ["all", "All"],
+  ["yt", "YouTube"],
+  ["fb", "Facebook"],
+];
 export const LANG_OPTS: [Lang | "all", string][] = [
   ["all", "All"],
   ["bn", "বাংলা"],
@@ -40,7 +45,7 @@ export const LANG_OPTS: [Lang | "all", string][] = [
 /** How many category chips sit in the top bar (the rest are one tap away under More). */
 const QUICK = 5;
 
-type Draft = { win: Win; minV: number; lang: Lang | "all"; cats: CatId[]; list: string };
+type Draft = { win: Win; minV: number; lang: Lang | "all"; cats: CatId[]; list: string; src: Src };
 const isIslamic = (c: CatId) => isPersonalGroup(groupOf(c));
 
 /** Islamic/Learn and other topics don't mix: picking one kind starts a fresh pick. */
@@ -62,12 +67,13 @@ export const groupState = (cats: CatId[], g: GroupId): "all" | "some" | "none" =
 };
 
 /** Shorts per topic and per main category (any of the Short's categories) for a time range + views + language. */
-function counts(d: Pick<Draft, "win" | "minV" | "lang" | "list">) {
+function counts(d: Pick<Draft, "win" | "minV" | "lang" | "list" | "src">) {
   const f = {
     ...state,
     win: d.win,
     minV: d.minV,
     lang: d.lang,
+    src: d.src,
     list: d.list,
     cats: [...CATEGORIES.map((c) => c.id)],
   };
@@ -90,12 +96,14 @@ function counts(d: Pick<Draft, "win" | "minV" | "lang" | "list">) {
 const short = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(n >= 10_000 ? 0 : 1)}K` : String(n));
 const winLabel = (w: Win) => WINS.find(([k]) => k === w)![1];
 const viewsLabel = (n: number) => `${VIEW_OPTS.find(([k]) => k === String(n))?.[1] ?? short(n)} views`;
+const srcLabel = (s: Src) => SRC_OPTS.find(([k]) => k === s)![1];
 const langLabel = (l: Lang | "all") => LANG_OPTS.find(([k]) => k === l)![1];
 
 function apply(d: Draft) {
   state.win = d.win;
   state.minV = d.minV;
   state.lang = d.lang;
+  state.src = d.src;
   state.cats = d.cats;
   state.list = d.list;
   persist();
@@ -113,6 +121,7 @@ export function renderFilterBar() {
     (state.win !== "all" ? 1 : 0) +
     (state.minV ? 1 : 0) +
     (state.lang !== "all" ? 1 : 0) +
+    (state.src !== "all" ? 1 : 0) +
     (state.cats.length ? 1 : 0) +
     (state.list ? 1 : 0);
   els.filtBtn.querySelector(".filt-n")!.textContent = active ? String(active) : "";
@@ -120,7 +129,7 @@ export function renderFilterBar() {
   els.filtBtn.classList.toggle("on", active > 0);
 
   // biggest main categories for this time range + language (order only changes with those, so chips don't jump)
-  const key = `${feed.ds.generatedAt}|${state.win}|${state.minV}|${state.lang}|${state.list}|${state.lists.map((l) => listSize(l)).join()}`;
+  const key = `${feed.ds.generatedAt}|${state.win}|${state.minV}|${state.lang}|${state.src}|${state.list}|${state.lists.map((l) => listSize(l)).join()}`;
   if (key !== countsKey) {
     countsKey = key;
     const n = counts(state).group;
@@ -145,6 +154,7 @@ export function renderFilterBar() {
   if (state.win !== "all") out.push(chip(`${winLabel(state.win)} ✕`, { clear: "win" }, true, `${winLabel(state.win)}. Remove`));
   if (state.minV) out.push(chip(`${viewsLabel(state.minV)} ✕`, { clear: "minV" }, true, `${viewsLabel(state.minV)}. Remove`));
   if (state.lang !== "all") out.push(chip(`${langLabel(state.lang)} ✕`, { clear: "lang" }, true, `${langLabel(state.lang)}. Remove`));
+  if (state.src !== "all") out.push(chip(`${srcLabel(state.src)} ✕`, { clear: "src" }, true, `${srcLabel(state.src)} only. Remove`));
   // what you picked: a whole main category shows as one chip, single topics as their own chips
   const pickedGroups: GroupId[] = [];
   for (const g of GROUPS) {
@@ -177,6 +187,7 @@ export function bindFilterBar() {
     if (b.dataset.clear === "win") return apply({ ...state, win: "all" });
     if (b.dataset.clear === "minV") return apply({ ...state, minV: 0 });
     if (b.dataset.clear === "lang") return apply({ ...state, lang: "all" });
+    if (b.dataset.clear === "src") return apply({ ...state, src: "all" });
     if (b.dataset.group) return apply({ ...state, cats: toggleGroup(state.cats, b.dataset.group as GroupId) });
     if (b.dataset.cat === undefined) return;
     const cat = b.dataset.cat as CatId | "";
@@ -187,7 +198,7 @@ export function bindFilterBar() {
 
 // ---------- the Filters sheet ----------
 export async function openFilters(toTopics = false) {
-  const d: Draft = { win: state.win, minV: state.minV, lang: state.lang, cats: [...state.cats], list: state.list };
+  const d: Draft = { win: state.win, minV: state.minV, lang: state.lang, src: state.src, cats: [...state.cats], list: state.list };
   const box = el("div", "filt");
   let confirmBtn: HTMLButtonElement | null = null;
 
@@ -227,6 +238,14 @@ export async function openFilters(toTopics = false) {
     LANG_OPTS,
     () => d.lang,
     (v) => (d.lang = v),
+  );
+
+  // Shorts from YouTube and Facebook count views differently: look at one kind at a time (long videos are all YouTube)
+  const source = seg(
+    "Shorts from",
+    SRC_OPTS,
+    () => d.src,
+    (v) => (d.src = v),
   );
 
   // ---- channel lists
@@ -321,10 +340,10 @@ export async function openFilters(toTopics = false) {
   const reset = el("button", "filt-link", "Reset all");
   reset.type = "button";
   reset.onclick = () => {
-    Object.assign(d, { win: "all", minV: 0, lang: "all", cats: [], list: "" });
+    Object.assign(d, { win: "all", minV: 0, lang: "all", src: "all", cats: [], list: "" });
     update();
   };
-  box.append(reset, lists, time.wrap, views.wrap, lang.wrap, topics);
+  box.append(reset, lists, time.wrap, views.wrap, lang.wrap, source.wrap, topics);
 
   function update() {
     listRow.querySelectorAll<HTMLButtonElement>("button").forEach((b) => {
@@ -332,7 +351,7 @@ export async function openFilters(toTopics = false) {
       b.classList.toggle("on", on);
       b.setAttribute("aria-pressed", String(on));
     });
-    for (const s of [time, views, lang])
+    for (const s of [time, views, lang, source])
       s.row.querySelectorAll<HTMLButtonElement>("button").forEach((b) => {
         const on = b.dataset.v === s.get();
         b.classList.toggle("on", on);

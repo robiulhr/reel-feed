@@ -203,6 +203,8 @@ export interface ApiUse {
 }
 const MAX_API_LOG = 300;
 
+export type Src = "all" | "yt" | "fb";
+
 /** Settings that stay on each device. */
 export interface DevicePrefs {
   muted: boolean;
@@ -212,6 +214,7 @@ export interface DevicePrefs {
   cats: CatId[]; // categories picked in the top bar (none = All)
   list: string; // a channel list's feed (its id), "" = all channels
   lang: Lang | "all"; // language filter
+  src: Src; // where a Short is from: all, YouTube only or Facebook only (Shorts only; long videos are all YouTube)
   lastActive: number; // unix seconds
   prevVisit: number; // unix seconds — start of "NEW since last visit"
   histPaused: boolean; // don't record watch history on this device
@@ -309,6 +312,7 @@ const defaults = (): State => ({
   cats: [],
   list: "",
   lang: "all",
+  src: "all",
   lastActive: 0,
   prevVisit: 0,
   histPaused: false,
@@ -372,6 +376,7 @@ export function migrateLocal(raw: Partial<State> & Record<string, unknown>): Sta
   adoptManualNotes(s);
   if (typeof s.list !== "string" || (s.list && !s.lists.some((l) => l.id === s.list))) s.list = "";
   if (!["all", "bn", "en", "hi"].includes(s.lang)) s.lang = "all";
+  if (!["all", "yt", "fb"].includes(s.src)) s.src = "all";
   if (!VIEW_MINS.includes(s.minV)) s.minV = 0;
   if (!["all", "365", "90", "30", "7", "1"].includes(s.win)) s.win = "all";
   s.sv = LOCAL_VERSION;

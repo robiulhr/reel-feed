@@ -285,6 +285,23 @@ test.describe("categories", () => {
     await expect(page.locator("#filtBtn")).toHaveAttribute("aria-label", "Filters, 1 on");
   });
 
+  test("Filters sheet: Shorts from YouTube / Facebook — Facebook has none here, YouTube shows as a chip you can remove", async ({
+    app: page,
+  }) => {
+    await closeTips(page);
+    await page.locator("#filtBtn").click();
+    const sheet = page.getByRole("dialog", { name: "Filters" });
+    await expect(sheet).toContainText("Shorts from");
+    await sheet.getByRole("button", { name: "Facebook", exact: true }).click();
+    await expect(sheet.locator(".btn.primary")).toHaveText("Nothing matches"); // the test library has no Facebook videos
+    await sheet.getByRole("button", { name: "YouTube", exact: true }).click();
+    await sheet.locator(".btn.primary").click();
+    await expect(page.locator("#filtBtn")).toHaveAttribute("aria-label", "Filters, 1 on");
+    await expect(page.locator('#chips button[data-clear="src"]')).toContainText("YouTube");
+    await page.locator('#chips button[data-clear="src"]').click();
+    await expect(page.locator("#filtBtn")).toHaveAttribute("aria-label", "Filters");
+  });
+
   test("Filters sheet: topic + views + time (3 months, 1 year…) all combine, show as chips, and stay set", async ({ app: page }) => {
     await closeTips(page);
     await page.locator("#filtBtn").click();

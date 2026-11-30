@@ -125,6 +125,7 @@ const filtersKey = () =>
     state.lang,
     state.cats.join(),
     state.list,
+    state.src,
     state.hidden.length,
     Object.keys(state.catFix).length,
     placeNow()?.n ?? 0,

@@ -52,9 +52,33 @@ function channelFor(ds: Dataset, pages: FbPage[], key: string): number {
   return i;
 }
 
+/** How many videos with views a page needs before "better than usual" means anything. */
+const MIN_FOR_USUAL = 5;
+
+/**
+ * "Better than that page usually gets", like the YouTube Shorts have: the log of the video's views over the page's
+ * typical (median) views. Pages with too few videos that have views, and videos with no views saved, stay at the
+ * neutral 0.5 they always had.
+ */
+export function pageRatios(manual: Pick<ManualVideo, "by" | "v">[]): (m: Pick<ManualVideo, "by" | "v">) => number {
+  const byPage = new Map<string, number[]>();
+  for (const m of manual) if (m.v > 0 && m.by) byPage.set(m.by, [...(byPage.get(m.by) ?? []), m.v]);
+  const usual = new Map<string, number>();
+  for (const [by, vs] of byPage) {
+    if (vs.length < MIN_FOR_USUAL) continue;
+    const s = [...vs].sort((a, b) => a - b);
+    usual.set(by, s.length % 2 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2);
+  }
+  return (m) => {
+    const med = usual.get(m.by);
+    return med && m.v > 0 ? Math.log((m.v + 1) / (med + 1)) : 0.5;
+  };
+}
+
 /** Puts your added Facebook videos into the library, replacing the copies from before. */
 export function applyManual(ds: Dataset, st: Pick<Shared, "manual" | "fbPages">): Short[] {
   ds.videos = ds.videos.filter((v) => !v.fb);
+  const ratio = pageRatios(st.manual);
   const shorts: Short[] = st.manual.map((m) => ({
     id: fbShortId(m.id),
     ch: channelFor(ds, st.fbPages, m.by),
@@ -63,7 +87,7 @@ export function applyManual(ds: Dataset, st: Pick<Shared, "manual" | "fbPages">)
     v: m.v,
     l: m.l,
     c: 0,
-    o: 0.5,
+    o: ratio(m),
     e: 0.5,
     tr: 0.5,
     r: 0.8,
