@@ -493,7 +493,13 @@ test.describe("Most viewed: carrying on from where you got to", () => {
     await expect(page.locator("#toast")).toContainText("Continuing from #");
     const resumed = (await player(page))?.vid;
     expect(resumed).not.toBe(first); // not the same ones again from the top
+    // Home's Shorts row carries on from there too
+    await page.locator("#homeBtn").click();
+    await expect(page.locator("#home")).toBeVisible();
+    await expect(page.locator("#toast")).toContainText("Shorts row: Continuing from #");
+    const card = page.locator("#homeRow .home-short").first();
+    await expect(card).not.toHaveAttribute("href", new RegExp(`/v/${first}$`)); // the row does not start from #1
     await page.locator("#toast").getByRole("button", { name: "Start over" }).click();
-    await expect.poll(async () => (await player(page))?.vid).toBe(first);
+    await expect(card).toHaveAttribute("href", new RegExp(`/v/${first}$`)); // Start over: from the top again
   });
 });

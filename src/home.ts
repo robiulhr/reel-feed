@@ -11,7 +11,8 @@ import { loadLong } from "./data";
 import { ago, compact, el } from "./dom";
 import { openChannelOf, setLongSource } from "./explore";
 import { longCardEl } from "./longcard";
-import { app, feed, homeHook, playList, resumeFeed } from "./feed";
+import { app, feed, homeHook, playList, resumeFeed, resumeNote } from "./feed";
+import { resumable, resumeGet, resumeKey } from "./resume";
 import { pool } from "./player";
 import { buildQueue, feedFilter } from "./rank";
 import { link } from "./links";
@@ -117,22 +118,41 @@ export function lengthLabel(sec: number): string {
 
 /** What the picks depend on besides the data: the ranking choice and the filters. */
 const filtersKey = () =>
-  [state.tab, state.win, state.minV, state.lang, state.cats.join(), state.list, state.hidden.length, Object.keys(state.catFix).length].join(
-    "|",
-  );
+  [
+    state.tab,
+    state.win,
+    state.minV,
+    state.lang,
+    state.cats.join(),
+    state.list,
+    state.hidden.length,
+    Object.keys(state.catFix).length,
+    placeNow()?.n ?? 0,
+  ].join("|");
 
-function pick(ds: Dataset, n: number): Short[] {
+/** Where you got to in Most viewed / Breakouts (the Shorts row carries on from there, like the feed). */
+const placeNow = () => {
+  if (!resumable(state)) return undefined;
+  const r = resumeGet(resumeKey(state));
+  return r && r.n >= 3 ? r : undefined;
+};
+
+function pick(ds: Dataset, n: number, carryOn = false): Short[] {
   if (!ds.videos.length) return [];
+  const at = carryOn ? placeNow() : undefined;
+  const after = at ? { id: at.id, k: at.k } : undefined;
   // Most viewed and Newest are plain orders: exactly by views / by date (the feed's mixing of channels would break them)
   if (state.tab === "top" || state.tab === "newest") {
     const passes = feedFilter(ds, state);
     const key = state.tab === "top" ? (s: Short) => s.v : (s: Short) => s.p;
-    return ds.videos
-      .filter(passes)
-      .sort((a, b) => key(b) - key(a))
-      .slice(0, n);
+    let all = ds.videos.filter(passes).sort((a, b) => key(b) - key(a));
+    if (after) {
+      const i = all.findIndex((s) => s.id === after.id);
+      all = i >= 0 ? all.slice(i + 1) : all.filter((s) => key(s) < after.k);
+    }
+    return all.slice(0, n);
   }
-  return buildQueue(ds, state, { prevVisit: state.prevVisit, exclude: new Set() }, n).items;
+  return buildQueue(ds, state, { prevVisit: state.prevVisit, exclude: new Set(), after }, n).items;
 }
 
 /**
@@ -146,7 +166,9 @@ function recompute(): { row: boolean; long: boolean } {
   const out = { row: rk !== rowKey, long: lk !== longKey };
   if (out.row) {
     rowKey = rk;
-    rowItems = pick(feed.ds, ROW_MAX);
+    rowItems = pick(feed.ds, ROW_MAX, true);
+    const at = placeNow();
+    if (at && rowItems.length) resumeNote(at.n, "Shorts row: ");
     rowShown = ROW_SIZE;
   }
   if (out.long) {

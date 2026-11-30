@@ -74,6 +74,7 @@ export function finishCurrent() {
 /** Carrying on from where you got to, in Most viewed / Breakouts: set when a list starts, kept until the next start. */
 let after: { id: string; k: number } | undefined;
 let skipResume = false; // "Start over" was tapped
+let tellResume = 0; // the place to say when the next Short shows
 
 function startOfList() {
   after = undefined;
@@ -85,8 +86,13 @@ function startOfList() {
   const r = resumeGet(resumeKey(state));
   if (!r || r.n < 3) return;
   after = { id: r.id, k: r.k };
+  tellResume = r.n; // said when the first Short is on screen (the feed may be built while Home is showing)
+}
+
+/** "Continuing from #6 · Start over": where Most viewed / Breakouts picked up (shown in the feed and on Home). */
+export function resumeNote(n: number, what = "") {
   toast(
-    `Continuing from #${r.n} — the ones you passed are skipped`,
+    `${what}Continuing from #${n} — the ones you passed are skipped`,
     {
       label: "Start over",
       run: () => {
@@ -391,6 +397,10 @@ function show(s: Short) {
   renderTopic();
   if (feed.ctx) renderCtxBar();
   setFeed(s.id); // the address follows the Short on screen (refresh / share keeps it)
+  if (tellResume) {
+    resumeNote(tellResume);
+    tellResume = 0;
+  }
   if (!feed.ctx && resumable(state)) {
     const p = placeOf(feed.ds, state, s);
     if (p) resumeSet(resumeKey(state), { id: s.id, n: p.n, k: p.k, at: Date.now() });
