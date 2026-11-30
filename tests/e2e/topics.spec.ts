@@ -167,4 +167,24 @@ test.describe("topics", () => {
     expect(r.empty).toBe(false);
     expect(r.jumped).toBe(false);
   });
+
+  test("Menu → Drafts lists unfinished writing; Continue takes you back to it; Discard removes it", async ({ app: page }) => {
+    await closeTips(page);
+    await menuPage(page, "topics");
+    const body = page.locator("#panelBody");
+    await body.getByLabel("Name of a new topic").fill("Price war");
+    await body.getByRole("button", { name: "＋ Start" }).click();
+    await body.getByLabel("A new note on this topic").fill("an angle I have not finished");
+    await expect(body.getByText("Draft saved on this device")).toBeVisible();
+    await reload(page); // the page was dropped before saving
+    await closeTips(page);
+    await menuPage(page, "drafts");
+    await expect(body).toContainText("an angle I have not finished");
+    await expect(body).toContainText("Price war");
+    await body.getByRole("button", { name: "Continue" }).click();
+    await expect(page.locator("#panelBody").getByLabel("A new note on this topic")).toHaveValue("an angle I have not finished");
+    await menuPage(page, "drafts");
+    await body.getByRole("button", { name: "Discard" }).click();
+    await expect(body).toContainText("Nothing unfinished");
+  });
 });

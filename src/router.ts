@@ -30,6 +30,7 @@ const PANEL_PATHS: Record<string, string> = {
   saved: "saved",
   notes: "notes",
   topics: "topics",
+  drafts: "drafts",
   playlists: "playlists",
   activity: "activity",
   added: "added",

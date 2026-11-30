@@ -40,7 +40,7 @@ export async function editNote(id: string, title: string): Promise<void> {
   area.setAttribute("aria-label", "Your note on this video");
   area.dataset.ownEnter = "1"; // Enter makes a new line here
   const count = el("span", "ch-note note-count");
-  keepDraft(area, `note:${id}`, true);
+  keepDraft(area, `note:${id}`, { replace: true, title: `Note on “${(title || "a video").slice(0, 70)}”` });
   const upd = () => {
     count.textContent = `${area.value.length} / ${MAX_NOTE}`;
   };

@@ -155,7 +155,7 @@ function renderList(body: HTMLElement, rerender: () => void, app: AppApi) {
   );
   const form = el("form", "ch-add-form");
   const input = line("A topic, like “price war” or “Nike’s Jordan deal”", "Name of a new topic");
-  keepDraft(input, "new-topic");
+  keepDraft(input, "new-topic", { title: "A new topic's name" });
   const go = btn("＋ Start", () => {}, "btn sm primary");
   go.type = "submit";
   form.append(input, go);
@@ -314,12 +314,14 @@ function renderDetail(body: HTMLElement, rerender: () => void, app: AppApi, t: T
   rebuildWords();
   const addWord = el("form", "ch-add-form");
   const wi = line("Add a search word or phrase", "Add a search word");
+  keepDraft(wi, `topic-word:${t.id}`, { title: `Search word for “${t.name.slice(0, 60)}”` });
   const wb = btn("Add", () => {}, "btn sm");
   wb.type = "submit";
   addWord.append(wi, wb);
   addWord.onsubmit = (e) => {
     e.preventDefault();
     const more = normKeywords([...t.kw, ...wi.value.split(",")]);
+    clearDraft(`topic-word:${t.id}`);
     if (more.join() === t.kw.join()) return;
     edit(t, { kw: more });
     rerender();
@@ -335,7 +337,7 @@ function renderDetail(body: HTMLElement, rerender: () => void, app: AppApi, t: T
   const notes = el("section", "topic-sec");
   notes.append(el("h4", "u-h", `Notes · ${t.notes.length}`));
   const area = textBox("Write what you found: an angle, a fact, a hook, a question, a line for the script…", "A new note on this topic");
-  keepDraft(area, `topic-note:${t.id}`);
+  keepDraft(area, `topic-note:${t.id}`, { title: `Note on the topic “${t.name.slice(0, 60)}”` });
   const addNote = () => {
     const x = area.value.trim();
     if (!x) return;
@@ -478,6 +480,8 @@ function renderDetail(body: HTMLElement, rerender: () => void, app: AppApi, t: T
   const lf = el("form", "ch-add-form topic-linkform");
   const lu = line("https://… an article, a post, a page", "Address of a link");
   const lx = line("What it is (optional)", "What this link is");
+  keepDraft(lu, `topic-link:${t.id}`, { title: `Link for “${t.name.slice(0, 60)}”` });
+  keepDraft(lx, `topic-linkx:${t.id}`);
   const lb = btn("Add link", () => {}, "btn sm");
   lb.type = "submit";
   lf.append(lu, lx, lb);
@@ -486,6 +490,8 @@ function renderDetail(body: HTMLElement, rerender: () => void, app: AppApi, t: T
     let u = lu.value.trim();
     if (!u) return;
     if (!/^https?:\/\//i.test(u)) u = `https://${u}`;
+    clearDraft(`topic-link:${t.id}`);
+    clearDraft(`topic-linkx:${t.id}`);
     act({ t: "topicLink", id: t.id, l: { i: newId(), u, x: lx.value.trim(), at: now() } });
     rerender();
   };

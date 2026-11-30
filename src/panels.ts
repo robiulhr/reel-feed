@@ -161,7 +161,7 @@ export function renderPanel() {
   // drawing the page you are already on (after adding a note, say): stay where you are, and never show an empty page in between
   const redraw = body.dataset.tab === panelTab && body.childElementCount > 0 && !els.panel.hidden;
   const keep = redraw ? body.scrollTop : 0;
-  const lazy = ["notes", "playlists", "topics", "activity"].includes(panelTab);
+  const lazy = ["notes", "playlists", "topics", "activity", "drafts"].includes(panelTab);
   if (!(lazy && redraw)) body.replaceChildren();
   body.dataset.tab = panelTab;
   body.classList.toggle("mh", panelTab === "home");
@@ -193,6 +193,11 @@ export function renderPanel() {
   else if (panelTab === "topics")
     void import("./topics").then((m) => {
       if (panelTab === "topics" && mine === drawn) swap(() => m.renderTopicsPage(body, () => openPanel("topics"), app));
+    });
+  else if (panelTab === "drafts")
+    void import("./draftspage").then((m) => {
+      if (panelTab === "drafts" && mine === drawn)
+        swap(() => m.renderDrafts(body, () => openPanel("drafts"), { open: openPanel, close: closePanel }));
     });
   else if (panelTab === "activity")
     void import("./activity").then((m) => {

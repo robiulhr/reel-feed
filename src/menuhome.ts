@@ -6,6 +6,7 @@
 import { cloudLine } from "./cloud";
 import { longNow } from "./data";
 import { el } from "./dom";
+import { listDrafts } from "./draft";
 import { feed } from "./feed";
 import { isGuessed } from "./rank";
 import { state } from "./store";
@@ -18,6 +19,7 @@ export const PAGE_TITLES: Record<string, string> = {
   added: "Added Facebook videos",
   notes: "Notes",
   topics: "Topics",
+  drafts: "Drafts",
   playlists: "Playlists",
   history: "Watch history",
   hidden: "Hidden channels",
@@ -53,6 +55,7 @@ function items(): { title: string; cards?: boolean; rows: Item[] }[] {
   const toCheck = guessedIn(feed.ds) + guessedIn(longNow());
   const today = state.activity.filter((e) => e.at >= startOfToday()).length;
   const notes = Object.keys(state.notes).length;
+  const drafts = listDrafts().length;
   return [
     {
       title: "Your library",
@@ -62,6 +65,7 @@ function items(): { title: string; cards?: boolean; rows: Item[] }[] {
         { tab: "notes", icon: "📝", label: "Notes", note: plural(notes, "note") },
         { tab: "topics", icon: "📚", label: "Topics", note: plural(state.topics.length, "topic") },
         { tab: "playlists", icon: "🎵", label: "Playlists", note: plural(state.playlists.length, "playlist") },
+        ...(drafts ? [{ tab: "drafts", icon: "✏️", label: "Drafts", note: `${drafts} unfinished`, warn: true }] : []),
         { tab: "history", icon: "🕘", label: "History", note: `${state.hist.length.toLocaleString()} watched` },
         { tab: "hidden", icon: "🚫", label: "Hidden", note: plural(state.hidden.length, "channel") },
       ],
