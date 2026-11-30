@@ -15,7 +15,9 @@ import { act, state } from "./store";
 import * as sync from "./sync";
 import type { Channel, Dataset, Short } from "./types";
 import { el, btn } from "./dom";
+import { link } from "./links";
 import { longCardEl } from "./longcard";
+import { toPath } from "./router";
 import { listSummary, listsOf, pickLists } from "./lists";
 import { pageHref } from "./fbdata";
 
@@ -92,8 +94,9 @@ export function shortGrid(
 ) {
   const grid = el("div", "sgrid");
   items.forEach((s, i) => {
-    const card = el("button", "scard");
-    card.type = "button";
+    // a real link (new tab works) — except while picking several, when a tap picks instead of playing
+    const card: HTMLElement = opts.picked ? el("button", "scard") : link("scard", toPath({ k: "feed", v: s.id }), () => onPlay(i));
+    if (card instanceof HTMLButtonElement) card.type = "button";
     const img = el("img") as HTMLImageElement;
     img.loading = "lazy";
     img.alt = "";
@@ -114,7 +117,7 @@ export function shortGrid(
     const cap = el("span", "scard-cap", s.t);
     card.append(cap);
     if (opts.showChannel) card.append(el("span", "scard-ch", app.ds.channels[s.ch]?.n ?? ""));
-    card.onclick = () => onPlay(i);
+    if (opts.picked) card.onclick = () => onPlay(i);
     grid.append(card);
   });
   return grid;
@@ -247,7 +250,9 @@ export function longCards(app: AppApi, vids: Short[], open: (s: Short) => void, 
       rest: `${app.fmt(s.v)} views · ${app.ago(s.p)}`,
       thumb: app.thumb,
       open: () => open(s),
+      href: toPath({ k: "watch", v: s.id }),
       openChannel: ch ? () => openChannelOf(app, ch) : undefined,
+      channelHref: ch ? toPath({ k: "channel", h: ch.h }) : undefined,
     });
   });
 }

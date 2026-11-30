@@ -14,7 +14,8 @@ import { longCardEl } from "./longcard";
 import { app, feed, homeHook, playList, resumeFeed } from "./feed";
 import { pool } from "./player";
 import { buildQueue, feedFilter } from "./rank";
-import { go, inList, setBase } from "./router";
+import { link } from "./links";
+import { go, inList, setBase, toPath } from "./router";
 import { state } from "./store";
 import { toast } from "./ui";
 import type { Dataset, Short } from "./types";
@@ -170,8 +171,7 @@ function playSimilar(s: Short, rowIndex: number) {
 
 // ---------- drawing ----------
 function shortCard(s: Short, i: number): HTMLElement {
-  const b = el("button", "home-short");
-  b.type = "button";
+  const b = link("home-short", toPath({ k: "feed", v: s.id }), () => playSimilar(s, i));
   b.setAttribute("role", "listitem");
   const img = el("img");
   img.alt = "";
@@ -179,7 +179,7 @@ function shortCard(s: Short, i: number): HTMLElement {
   img.decoding = "async";
   thumb(img, s.id);
   b.append(img, el("span", "home-short-t", s.t), el("span", "home-short-m", `${compact(s.v)} views`));
-  b.onclick = () => playSimilar(s, i); // its name is the text on it: title, views
+  // (its name is the text on it: title, views)
   return b;
 }
 
@@ -194,7 +194,9 @@ function longCard(s: Short, open: () => void = () => openLong(s, longItems)): HT
     rest: `${compact(s.v)} views · ${ago(s.p)}`,
     thumb,
     open,
+    href: toPath({ k: "watch", v: s.id }),
     openChannel: ch ? () => openChannelOf(app, ch) : undefined,
+    channelHref: ch ? toPath({ k: "channel", h: ch.h }) : undefined,
   });
 }
 

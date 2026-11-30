@@ -14,7 +14,8 @@ import { loadApi } from "./pool";
 import { openChannel, openChannelOf } from "./explore";
 import { longCardEl } from "./longcard";
 import { app, feed } from "./feed";
-import { dismiss, go, shareLink } from "./router";
+import { link } from "./links";
+import { dismiss, go, shareLink, toPath } from "./router";
 import { similarInLibrary } from "./similar";
 import { call } from "./sync";
 import { act, MAX_NOTE, noteOf, state, writeNote } from "./store";
@@ -571,7 +572,7 @@ function paintChannel(c: Who) {
   if (!p || !c.n) return;
   const row = p.chan;
   row.replaceChildren();
-  const go = btn("", () => openWho(c), "w-chan-go");
+  const go = c.h ? link("w-chan-go", toPath({ k: "channel", h: c.h }), () => openWho(c)) : btn("", () => openWho(c), "w-chan-go");
   go.title = "Open the channel";
   if (c.img) {
     const img = el("img", "w-chan-img");
@@ -708,7 +709,9 @@ function card(s: Short, ds: Dataset, open: () => void): HTMLElement {
     rest: `${compact(s.v)} views · ${ago(s.p)}`,
     thumb,
     open,
+    href: toPath({ k: "watch", v: s.id }),
     openChannel: ch ? () => openChannelOf(app, ch) : undefined,
+    channelHref: ch ? toPath({ k: "channel", h: ch.h }) : undefined,
     extraClass: "w-card",
   });
 }

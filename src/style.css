@@ -5245,3 +5245,20 @@ a,
 .tabbar button {
   transition: none;
 }
+
+/* cards and names are real links now (so "open in a new tab" works): they look just like the buttons they were */
+a.hl-main,
+a.hl-title,
+a.hl-ch,
+a.hl-avatar,
+a.home-short,
+a.scard,
+a.w-chan-go {
+  color: inherit;
+  text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
+}
+a.hl-title:hover,
+a.hl-ch:hover {
+  text-decoration: underline;
+}

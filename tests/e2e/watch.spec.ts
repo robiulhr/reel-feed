@@ -214,4 +214,21 @@ test.describe("Long video cards: the channel name is its own button", () => {
     await page.locator("#homeLong .home-long-card .hl-main").first().click();
     await expect(page.locator("#watch")).toBeVisible();
   });
+
+  test("videos and channels are real links: Ctrl-click opens a new tab and this page stays where it is", async ({ app: page }) => {
+    await closeTips(page);
+    await page.evaluate(() => localStorage.setItem("rf.openOn", "home"));
+    await gotoStart(page);
+    const card = page.locator("#homeLong .home-long-card").first();
+    await expect(card.locator(".hl-main")).toHaveAttribute("href", /\/w\/[\w-]+$/);
+    await expect(card.locator(".hl-ch")).toHaveAttribute("href", /\/channel\//);
+    const [tab] = await Promise.all([page.context().waitForEvent("page"), card.locator(".hl-title").click({ modifiers: ["Control"] })]);
+    expect(tab.url()).toMatch(/\/w\/[\w-]+$/);
+    await tab.close();
+    await expect(page.locator("#watch")).toBeHidden(); // the first tab did not open it too
+    const [tab2] = await Promise.all([page.context().waitForEvent("page"), card.locator(".hl-ch").click({ modifiers: ["Control"] })]);
+    expect(tab2.url()).toMatch(/\/channel\//);
+    await tab2.close();
+    await expect(page.locator("#page")).toBeHidden();
+  });
 });
