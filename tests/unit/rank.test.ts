@@ -104,6 +104,14 @@ describe("ranking (buildQueue)", () => {
     for (let k = 1; k < byDate.length; k++) expect(byDate[k - 1].p).toBeGreaterThanOrEqual(byDate[k].p);
   });
 
+  it("Most viewed keeps Shorts you have already seen", () => {
+    st.tab = "top";
+    const best = buildQueue(ds, st, opts(), 1).items[0];
+    st.seen[best.id] = Date.now() / 1000;
+    const again = buildQueue(ds, st, opts(), 1).items[0];
+    expect(again.id).toBe(best.id);
+  });
+
   it("Breakouts is exactly by views vs the channel's usual, only 1,000+ views, at most 3 per channel", () => {
     st.tab = "popular";
     const items = buildQueue(ds, st, opts(), 20).items;

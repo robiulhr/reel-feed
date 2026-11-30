@@ -100,7 +100,8 @@ export function buildQueue(
     return (picked.has(videoCats(s, st)[0]) ? 0.2 : 0) - (isGuessed(s, st) ? 0.15 : 0);
   };
 
-  let pool = ds.videos.filter((s) => allowed(s, false));
+  // Most viewed is the true top by total views: Shorts you have already seen stay in (only this session's own repeats are left out)
+  let pool = ds.videos.filter((s) => allowed(s, st.tab === "top"));
   let recycled = false;
   if (!pool.length) {
     pool = ds.videos.filter((s) => allowed(s, true));
