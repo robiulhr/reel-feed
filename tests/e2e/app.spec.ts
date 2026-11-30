@@ -503,7 +503,9 @@ test.describe("Most viewed: carrying on from where you got to", () => {
     await expect(card).toHaveAttribute("href", new RegExp(`/v/${first}$`)); // Start over: from the top again
   });
 
-  test("tapping the order you are already on (Most viewed) goes back to #1", async ({ app: page }) => {
+  test("the ⏮ #1 button (and tapping the order you are on) goes back to #1; it is only on Most viewed / Breakouts", async ({
+    app: page,
+  }) => {
     await closeTips(page);
     await page.locator('#tabs [data-tab="top"]').click();
     await page.waitForTimeout(500);
@@ -512,8 +514,13 @@ test.describe("Most viewed: carrying on from where you got to", () => {
     await settled(page);
     await gotoStart(page);
     await expect(page.locator("#toast")).toContainText("Continuing from #");
-    await page.locator('#tabs [data-tab="top"]').click();
+    await page.locator("#chips button[data-first]").click();
     await expect(page.locator("#toast")).toContainText("Back at #1");
     await expect.poll(async () => (await player(page))?.vid).toBe(first);
+    await swipe(page, "up");
+    await page.locator('#tabs [data-tab="top"]').click(); // tapping the order you are on does it too
+    await expect.poll(async () => (await player(page))?.vid).toBe(first);
+    await page.locator('#tabs [data-tab="newest"]').click();
+    await expect(page.locator("#chips button[data-first]")).toHaveCount(0);
   });
 });

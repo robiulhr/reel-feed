@@ -7,7 +7,7 @@
 import { CATEGORIES, type CatId, catInfo, GROUPS, type GroupId, groupCats, groupOf, isPersonalGroup, type Lang } from "./categories";
 import { longNow } from "./data";
 import { el } from "./dom";
-import { app, feed, resetFeed } from "./feed";
+import { app, backToFirst, feed, resetFeed } from "./feed";
 import { feedFilter, videoCats } from "./rank";
 import { persist, state } from "./store";
 import type { Dataset, Win } from "./types";
@@ -132,11 +132,14 @@ export function renderFilterBar() {
     const b = el("button", on ? "on" : "", label);
     b.type = "button";
     Object.assign(b.dataset, data);
-    if (!data.clear && !data.more) b.setAttribute("aria-pressed", String(on));
+    if (!data.clear && !data.more && !data.first) b.setAttribute("aria-pressed", String(on));
     if (aria) b.setAttribute("aria-label", aria);
     return b;
   };
-  const out: HTMLElement[] = [chip("All", { cat: "" }, !state.cats.length, "All categories")];
+  const out: HTMLElement[] = [];
+  // Most viewed / Breakouts carry on from your place: a button to go back to the first one
+  if (state.tab === "top" || state.tab === "popular") out.push(chip("⏮ #1", { first: "1" }, false, "Go back to the first one (#1)"));
+  out.push(chip("All", { cat: "" }, !state.cats.length, "All categories"));
   // your channel lists (Competitors, Inspiration…): each is a feed of its own
   const curList = state.list ? listById(state.list) : undefined;
   if (curList) out.push(chip(`${listLabel(curList)} ✕`, { list: "" }, true, `${curList.name} feed. Back to all channels`));
@@ -155,7 +158,7 @@ export function renderFilterBar() {
       for (const c of groupCats(g.id).filter((x) => state.cats.includes(x)))
         out.push(chip(catInfo(c)!.short, { cat: c }, true, catInfo(c)!.label));
   }
-  const room = Math.max(0, QUICK - (out.length - 1));
+  const room = Math.max(0, QUICK - (out.length - (state.tab === "top" || state.tab === "popular" ? 2 : 1)));
   for (const g of quickOrder.filter((x) => groupState(state.cats, x) === "none").slice(0, room)) {
     const info = GROUPS.find((x) => x.id === g)!;
     out.push(chip(`${info.icon} ${info.label}`, { group: g }, false, info.label));
@@ -171,6 +174,7 @@ export function bindFilterBar() {
   els.chips.addEventListener("click", (e) => {
     const b = (e.target as HTMLElement).closest("button");
     if (!b) return;
+    if (b.dataset.first) return backToFirst();
     if (b.dataset.more) return void openFilters(true);
     if (b.dataset.list !== undefined) return apply({ ...state, list: b.dataset.list });
     if (b.dataset.clear === "win") return apply({ ...state, win: "all" });
