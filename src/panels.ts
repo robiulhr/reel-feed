@@ -668,12 +668,15 @@ export function renderControls() {
   });
   const cur = els.tabs.querySelector<HTMLButtonElement>(`button[data-tab="${state.tab}"]`);
   els.sortLabel.textContent = cur?.textContent ?? "For You"; // phones show the order as one chip
+  // Most viewed / Breakouts carry on from where you got to: the button to go back to #1 is there only on those two
+  els.firstBtn.hidden = els.homeFirst.hidden = !(state.tab === "top" || state.tab === "popular");
   renderFilterBar();
 }
 
 function bindTopBar() {
   bindFilterBar();
   els.tabs.setAttribute("aria-label", "Feed");
+  els.firstBtn.onclick = els.homeFirst.onclick = () => backToFirst();
   const pickTab = (tab: Tab | undefined) => {
     if (!tab) return;
     if (tab === state.tab) {

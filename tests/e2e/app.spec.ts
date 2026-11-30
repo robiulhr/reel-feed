@@ -497,6 +497,7 @@ test.describe("Most viewed: carrying on from where you got to", () => {
     await page.locator("#homeBtn").click();
     await expect(page.locator("#home")).toBeVisible();
     await expect(page.locator("#toast")).toContainText("Shorts row: Continuing from #");
+    await expect(page.locator("#homeFirst")).toBeVisible(); // beside Play all
     const card = page.locator("#homeRow .home-short").first();
     await expect(card).not.toHaveAttribute("href", new RegExp(`/v/${first}$`)); // the row does not start from #1
     await page.locator("#toast").getByRole("button", { name: "Start over" }).click();
@@ -514,13 +515,13 @@ test.describe("Most viewed: carrying on from where you got to", () => {
     await settled(page);
     await gotoStart(page);
     await expect(page.locator("#toast")).toContainText("Continuing from #");
-    await page.locator("#chips button[data-first]").click();
+    await page.locator("#firstBtn").click();
     await expect(page.locator("#toast")).toContainText("Back at #1");
     await expect.poll(async () => (await player(page))?.vid).toBe(first);
     await swipe(page, "up");
     await page.locator('#tabs [data-tab="top"]').click(); // tapping the order you are on does it too
     await expect.poll(async () => (await player(page))?.vid).toBe(first);
     await page.locator('#tabs [data-tab="newest"]').click();
-    await expect(page.locator("#chips button[data-first]")).toHaveCount(0);
+    await expect(page.locator("#firstBtn")).toBeHidden();
   });
 });
