@@ -107,12 +107,17 @@ export function buildQueue(
     recycled = pool.length > 0;
   }
 
-  const plain = st.tab === "newest" || st.tab === "top";
-  const forYou = !plain && st.tab !== "trending" && st.tab !== "popular";
+  const breakouts = st.tab === "popular";
+  // Breakouts: only Shorts with at least 1,000 views (a few views on a tiny channel is noise), unless that leaves nothing
+  if (breakouts) {
+    const big = pool.filter((s) => s.v >= 1000);
+    if (big.length) pool = big;
+  }
+  const plain = st.tab === "newest" || st.tab === "top" || breakouts;
+  const forYou = !plain && st.tab !== "trending";
   const score = (s: Short): number => {
     const ageDays = Math.max(0, (now - s.p) / 86400);
     const fresh = Math.exp(-ageDays / 10);
-    const views = Math.min(1, Math.log10(s.v + 1) / 7);
     switch (st.tab) {
       case "newest":
         return s.p;
@@ -121,7 +126,7 @@ export function buildQueue(
       case "trending":
         return 0.65 * s.tr + 0.2 * fresh + 0.15 * s.e + fit(s) + Math.random() * 0.05;
       case "popular": // Breakouts: views compared with what the channel usually gets
-        return 0.6 * s.o + 0.25 * views + 0.15 * s.e + fit(s) + Math.random() * 0.05;
+        return s.o; // exactly by views compared with the channel's usual
       default: {
         const ch = ds.channels[s.ch];
         const aff = 0.5 + 0.5 * Math.tanh((st.affCh[ch.h] ?? 0) / 4 + (st.affCat[videoCats(s, st)[0] ?? "none"] ?? 0) / 8);
@@ -165,7 +170,7 @@ export function buildQueue(
   for (const x of scored) {
     if (ranked.length >= Math.max(400, n * 10)) break;
     const c = perCh.get(x.s.ch) ?? 0;
-    if (c >= 8 && !plain) continue;
+    if (c >= (breakouts ? 3 : 8) && (!plain || breakouts)) continue;
     perCh.set(x.s.ch, c + 1);
     ranked.push(x.s);
     if (forYou && !why.has(x.s))

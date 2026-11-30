@@ -103,4 +103,14 @@ describe("ranking (buildQueue)", () => {
     const byDate = buildQueue(ds, st, opts(), 20).items;
     for (let k = 1; k < byDate.length; k++) expect(byDate[k - 1].p).toBeGreaterThanOrEqual(byDate[k].p);
   });
+
+  it("Breakouts is exactly by views vs the channel's usual, only 1,000+ views, at most 3 per channel", () => {
+    st.tab = "popular";
+    const items = buildQueue(ds, st, opts(), 20).items;
+    for (let k = 1; k < items.length; k++) expect(items[k - 1].o).toBeGreaterThanOrEqual(items[k].o);
+    if (ds.videos.some((s) => s.v >= 1000)) for (const s of items) expect(s.v).toBeGreaterThanOrEqual(1000);
+    const per = new Map<number, number>();
+    for (const s of items) per.set(s.ch, (per.get(s.ch) ?? 0) + 1);
+    for (const c of per.values()) expect(c).toBeLessThanOrEqual(3);
+  });
 });
