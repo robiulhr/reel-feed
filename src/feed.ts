@@ -504,6 +504,7 @@ export function refreshManual(redraw = true) {
   announceAdded(); // the browser extension marks the reels you already have
   const shorts = applyManual(feed.ds, state);
   const ids = new Set(shorts.map((s) => s.id));
+  const hasNew = shorts.some((s) => !feed.libIds.has(s.id)); // a video you just added
   for (const [id, s] of feed.byId) if (s.fb && !ids.has(id)) feed.byId.delete(id);
   for (const s of shorts) {
     feed.byId.set(s.id, s);
@@ -512,6 +513,8 @@ export function refreshManual(redraw = true) {
   for (const id of feed.libIds) if (id.startsWith("fb") && !ids.has(id)) feed.libIds.delete(id);
   const fresh = (s: Short) => (s.fb ? feed.byId.get(s.id) : s);
   feed.queue = feed.queue.map(fresh).filter((s): s is Short => !!s);
+  // The batch already lined up was picked without the new video: pick the next batch again (the Short on screen stays)
+  if (hasNew && !feed.ctx) feed.queue = [];
   feed.history = feed.history.map((s) => fresh(s) ?? s);
   if (feed.cur?.fb) {
     const now = feed.byId.get(feed.cur.id);

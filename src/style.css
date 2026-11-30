@@ -5262,3 +5262,9 @@ a.hl-title:hover,
 a.hl-ch:hover {
   text-decoration: underline;
 }
+
+.home-row-end {
+  flex: none;
+  width: 1px;
+  height: 1px;
+}

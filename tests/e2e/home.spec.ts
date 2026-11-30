@@ -29,6 +29,22 @@ test.describe("Home", () => {
     await expect(page).toHaveURL(/\/home$/);
   });
 
+  test("the Shorts row keeps growing as you scroll it sideways (24 first, then more)", async ({ app: page }) => {
+    await closeTips(page);
+    await openHome(page);
+    const cards = page.locator("#homeRow .home-short");
+    await expect(cards.first()).toBeVisible();
+    // the fixtures have 30 Shorts; Most viewed shows them all, 24 at first
+    await page.locator("#sortChip").click();
+    await page.locator("#sortMenu").getByRole("button", { name: "Most viewed" }).click();
+    await expect(page.locator("#sortLabel")).toHaveText("Most viewed");
+    await expect(cards).toHaveCount(24);
+    await page.locator("#homeRow").evaluate((r) => r.scrollTo({ left: r.scrollWidth }));
+    await expect(cards).toHaveCount(30);
+    const ids = await cards.evaluateAll((els) => els.map((e) => (e as HTMLAnchorElement).getAttribute("href")));
+    expect(new Set(ids).size).toBe(ids.length); // no card twice
+  });
+
   test("tapping a Short plays it in the feed; ⌂ comes back to Home, and so does Back", async ({ app: page }) => {
     await closeTips(page);
     await openHome(page);

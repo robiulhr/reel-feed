@@ -40,12 +40,15 @@ export function setOpenOn(v: OpenOn) {
   }
 }
 
-const ROW_SIZE = 24;
+const ROW_SIZE = 24; // Shorts shown in the row at first; the next ones are added as you scroll it sideways
+const ROW_MAX = 240; // how many Shorts the row can grow to
 const LONG_PAGE = 30;
 
 let longDs: Dataset | null = null;
 let longState: "idle" | "loading" | "none" | "ready" = "idle";
 let rowItems: Short[] = [];
+let rowShown = ROW_SIZE;
+const rowNow = () => rowItems.slice(0, rowShown); // what the row shows now (Play all and More like this use this)
 let longItems: Short[] = [];
 let longShown = LONG_PAGE;
 let rowKey = "";
@@ -143,7 +146,8 @@ function recompute(): { row: boolean; long: boolean } {
   const out = { row: rk !== rowKey, long: lk !== longKey };
   if (out.row) {
     rowKey = rk;
-    rowItems = pick(feed.ds, ROW_SIZE);
+    rowItems = pick(feed.ds, ROW_MAX);
+    rowShown = ROW_SIZE;
   }
   if (out.long) {
     longKey = lk;
@@ -162,9 +166,14 @@ function playSimilar(s: Short, rowIndex: number) {
   void import("./similar").then((m) => {
     const like = m.similarInLibrary({ ds: feed.ds }, s, 40).map((r) => r.short);
     const seen = new Set([s.id, ...like.map((x) => x.id)]);
-    const fill = like.length < 8 ? rowItems.filter((x) => !seen.has(x.id)).slice(0, 8 - like.length) : [];
+    const fill =
+      like.length < 8
+        ? rowNow()
+            .filter((x) => !seen.has(x.id))
+            .slice(0, 8 - like.length)
+        : [];
     const list = [s, ...like, ...fill];
-    if (list.length < 2) return playList("Home", rowItems, rowIndex);
+    if (list.length < 2) return playList("Home", rowNow(), rowIndex);
     playList("More like this", list, 0);
   });
 }
@@ -209,7 +218,32 @@ function drawRow() {
     return;
   }
   els.homeSeeAll.hidden = false;
-  els.homeRow.replaceChildren(...rowItems.map(shortCard));
+  rowObs?.disconnect();
+  els.homeRow.replaceChildren(...rowNow().map(shortCard));
+  watchRowEnd();
+}
+
+/** The Shorts row grows by itself: when you near its right end, the next Shorts are added (like the long list below). */
+let rowObs: IntersectionObserver | null = null;
+function watchRowEnd() {
+  if (rowItems.length <= rowShown) return;
+  const end = el("div", "home-row-end");
+  end.setAttribute("aria-hidden", "true");
+  els.homeRow.append(end);
+  rowObs = new IntersectionObserver(
+    (hits) => {
+      if (!hits.some((h) => h.isIntersecting)) return;
+      rowObs?.disconnect();
+      end.remove();
+      const from = rowShown;
+      rowShown += ROW_SIZE;
+      els.homeRow.append(...rowItems.slice(from, rowShown).map((x, k) => shortCard(x, from + k)));
+      watchRowEnd();
+      arrows();
+    },
+    { root: els.homeRow, rootMargin: "0px 500px 0px 0px" },
+  );
+  rowObs.observe(end);
 }
 
 /** Long videos you started and did not finish (the places kept on this device), the latest first. */
@@ -443,7 +477,7 @@ export function initHome() {
   els.homeSeeAll.onclick = () => {
     if (!rowItems.length) return;
     fromHome = true;
-    playList("Home", rowItems, 0);
+    playList("Home", rowNow(), 0);
   };
   els.homeBtn.onclick = () => {
     go({ k: "home" });
