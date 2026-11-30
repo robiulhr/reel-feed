@@ -94,4 +94,13 @@ describe("ranking (buildQueue)", () => {
       expect(run).toBeLessThanOrEqual(4); // (3, plus the explore slot can add one)
     }
   });
+
+  it("Most viewed is exactly by views, Newest exactly by date (no mixing of channels)", () => {
+    st.tab = "top";
+    const byViews = buildQueue(ds, st, opts(), 20).items;
+    for (let k = 1; k < byViews.length; k++) expect(byViews[k - 1].v).toBeGreaterThanOrEqual(byViews[k].v);
+    st.tab = "newest";
+    const byDate = buildQueue(ds, st, opts(), 20).items;
+    for (let k = 1; k < byDate.length; k++) expect(byDate[k - 1].p).toBeGreaterThanOrEqual(byDate[k].p);
+  });
 });

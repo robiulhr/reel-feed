@@ -175,7 +175,8 @@ export function buildQueue(
       );
   }
 
-  const items = diversify(ranked, n, opts.lastCh);
+  // Most viewed and Newest are plain orders: exactly by views / by date. Mixing channels would break them (Home already keeps them exact).
+  const items = plain ? ranked.slice(0, n) : diversify(ranked, n, opts.lastCh);
 
   // about 1 in 5: a good Short of a channel you have hardly seen, so the feed keeps widening
   if (forYou && items.length >= 5) {
