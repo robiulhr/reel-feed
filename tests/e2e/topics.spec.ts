@@ -134,4 +134,37 @@ test.describe("topics", () => {
     await menuPage(page, "topics");
     await expect(page.locator("#panelBody").getByLabel("Name of a new topic")).toHaveValue("Half written");
   });
+
+  test("adding a note keeps your place on the page (no jump to the top, no empty flash)", async ({ app: page }) => {
+    await closeTips(page);
+    await menuPage(page, "topics");
+    const body = page.locator("#panelBody");
+    await body.getByLabel("Name of a new topic").fill("Price war");
+    await body.getByRole("button", { name: "＋ Start" }).click();
+    for (let n = 0; n < 6; n++) {
+      await body.getByLabel("A new note on this topic").fill(`note number ${n} `.repeat(12));
+      await body.getByRole("button", { name: "＋ Add note" }).click();
+      await page.waitForTimeout(250);
+    }
+    const r = await page.evaluate(async () => {
+      const b = document.getElementById("panelBody") as HTMLElement;
+      (b.querySelector("textarea") as HTMLTextAreaElement).value = "one more";
+      b.scrollTop = b.scrollHeight;
+      const before = b.scrollTop;
+      const frames: number[][] = [];
+      ([...b.querySelectorAll("button")].find((x) => x.textContent?.includes("Add note")) as HTMLButtonElement).click();
+      await new Promise<void>((done) => {
+        const tick = () => {
+          frames.push([b.childElementCount, b.scrollTop]);
+          if (frames.length < 25) requestAnimationFrame(tick);
+          else done();
+        };
+        requestAnimationFrame(tick);
+      });
+      return { before, empty: frames.some((f) => f[0] === 0), jumped: frames.some((f) => Math.abs(f[1] - before) > 2) };
+    });
+    expect(r.before).toBeGreaterThan(300);
+    expect(r.empty).toBe(false);
+    expect(r.jumped).toBe(false);
+  });
 });

@@ -158,10 +158,21 @@ export function renderPanel() {
   els.panelTitle.textContent = PAGE_TITLES[panelTab] ?? "Menu";
   els.panelBack.hidden = panelTab === "home";
   const body = els.panelBody;
-  body.replaceChildren();
+  // drawing the page you are already on (after adding a note, say): stay where you are, and never show an empty page in between
+  const redraw = body.dataset.tab === panelTab && body.childElementCount > 0 && !els.panel.hidden;
+  const keep = redraw ? body.scrollTop : 0;
+  const lazy = ["notes", "playlists", "topics", "activity"].includes(panelTab);
+  if (!(lazy && redraw)) body.replaceChildren();
+  body.dataset.tab = panelTab;
   body.classList.toggle("mh", panelTab === "home");
   if (wideMenu()) renderNav(document.getElementById("panelNav") as HTMLElement, panelTab, (t) => openPanel(t));
-  body.scrollTop = 0;
+  body.scrollTop = keep;
+  /** The page's code arrives (or is already here): swap the old page for the new one in one go. */
+  const swap = (draw: () => void) => {
+    body.replaceChildren();
+    draw();
+    body.scrollTop = keep;
+  };
 
   if (panelTab === "home") renderHome(body, (t) => openPanel(t));
   else if (panelTab === "channels")
@@ -173,19 +184,19 @@ export function renderPanel() {
   else if (panelTab === "saved") renderSaved(body);
   else if (panelTab === "notes")
     void import("./notes").then((m) => {
-      if (panelTab === "notes" && mine === drawn) m.renderNotesPage(body, () => openPanel("notes"));
+      if (panelTab === "notes" && mine === drawn) swap(() => m.renderNotesPage(body, () => openPanel("notes")));
     });
   else if (panelTab === "playlists")
     void import("./playlists").then((m) => {
-      if (panelTab === "playlists" && mine === drawn) m.renderPlaylistsPage(body, () => openPanel("playlists"), app);
+      if (panelTab === "playlists" && mine === drawn) swap(() => m.renderPlaylistsPage(body, () => openPanel("playlists"), app));
     });
   else if (panelTab === "topics")
     void import("./topics").then((m) => {
-      if (panelTab === "topics" && mine === drawn) m.renderTopicsPage(body, () => openPanel("topics"), app);
+      if (panelTab === "topics" && mine === drawn) swap(() => m.renderTopicsPage(body, () => openPanel("topics"), app));
     });
   else if (panelTab === "activity")
     void import("./activity").then((m) => {
-      if (panelTab === "activity" && mine === drawn) m.renderActivity(body, () => openPanel("activity"), feed.byId, app);
+      if (panelTab === "activity" && mine === drawn) swap(() => m.renderActivity(body, () => openPanel("activity"), feed.byId, app));
     });
   else if (panelTab === "hidden") renderHidden(body);
   else if (panelTab === "sorting") renderSorting(body, app, () => openPanel("sorting"));
