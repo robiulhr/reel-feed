@@ -254,3 +254,11 @@ body.empty footer {
   white-space: pre-wrap;
   user-select: text;
 }
+
+#thisReel[hidden] {
+  display: none;
+}
+#thisReel {
+  padding: 8px 12px;
+  align-items: center;
+}

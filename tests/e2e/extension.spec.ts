@@ -111,7 +111,7 @@ test.describe("extension side panel: which reels are already added", () => {
         tabs: {
           // Freed's tabs when asked by address, otherwise the Facebook tab you're on
           query: async (q?: { url?: string }) =>
-            q?.url ? (opts().appTabs ?? []) : [{ id: 1, url: "https://www.facebook.com/nike/reels/" }],
+            q?.url ? (opts().appTabs ?? []) : [{ id: 1, url: opts().tabUrl ?? "https://www.facebook.com/nike/reels/" }],
           sendMessage: async () => snapshot,
           create: (o: { url: string }) => w.__created.push(o.url),
           reload: async (id: number) => w.__reloaded.push(id),
@@ -171,6 +171,45 @@ test.describe("extension side panel: which reels are already added", () => {
     await expect(page.locator("#openApp")).toHaveText("Reload Freed tab");
     await page.locator("#openApp").click();
     expect(await page.evaluate(() => (window as any).__reloaded)).toEqual([7]);
+  });
+
+  test("a single reel you're watching (/reel/<number>) can be added; only that address counts", async ({ page }) => {
+    const watching = async (url: string) => {
+      await page.addInitScript((u) => {
+        (window as any).__opts = { tabUrl: u };
+      }, url);
+      await page.goto(PANEL_URL);
+    };
+    await watching("https://www.facebook.com/reel/123456789012345/");
+    await expect(page.locator("#thisReel")).toBeVisible();
+    await expect(page.locator("#list li")).toHaveCount(0);
+    await page.locator("#thisReelBtn").click();
+    expect(await page.evaluate(() => (window as any).__created)).toEqual([`${APP}added#add=123456789012345`]);
+    await setLibrary(page, ["123456789012345"]);
+    await expect(page.locator("#thisReelBtn")).toBeDisabled();
+    await expect(page.locator("#thisReelBtn")).toHaveText("Already added");
+  });
+
+  test("the single-reel box stays hidden on other Facebook addresses", async ({ page }) => {
+    for (const u of [
+      "https://www.facebook.com/nike/",
+      "https://www.facebook.com/reel/12/",
+      "https://evil.example/reel/123456789012345/",
+      "http://www.facebook.com/reel/123456789012345/",
+    ]) {
+      await page.addInitScript((url) => {
+        (window as any).__opts = { tabUrl: url };
+      }, u);
+      await page.goto(PANEL_URL);
+      await page.waitForTimeout(200);
+      await expect(page.locator("#thisReel")).toBeHidden();
+    }
+    // a query on a real reel address is fine
+    await page.addInitScript(() => {
+      (window as any).__opts = { tabUrl: "https://www.facebook.com/reel/123456789012345/?x=1#y" };
+    });
+    await page.goto(PANEL_URL);
+    await expect(page.locator("#thisReel")).toBeVisible();
   });
 
   test("added reels get a green ✓ Added mark, are dimmed, can't be ticked, and are counted", async ({ page }) => {

@@ -19,12 +19,14 @@ let info = {}; // id -> { t: title, d: rest of the caption } (kept on this compu
 let fetching = false;
 
 let added = new Set(); // numbers of the reels you've already added in Freed (the app sends them)
+let thisReel = ""; // the reel number when this tab is a single reel on Facebook
 let libraryAt = 0; // when the app last sent that list (ms); 0 = never
 
 function setLibrary(lib) {
   added = new Set(Array.isArray(lib?.ids) ? lib.ids : []);
   libraryAt = lib?.at || 0;
   for (const id of added) picked.delete(id); // can't add what you already have
+  drawThisReel();
 }
 let link = "unknown"; // Freed: unknown | checking | ok (it answers) | closed (no tab) | silent (open, no answer)
 let appTabIds = [];
@@ -342,8 +344,33 @@ function placeOf(url) {
 
 const WHERE = {
   other: "This tab isn't Facebook. Open a Facebook page, then click its Reels tab.",
-  facebook: "You're on Facebook, but not on a page's Reels tab. Open the page and click its “Reels” tab.",
+  facebook: "You're on Facebook, but not on a page's Reels tab. Open the page and click its “Reels” tab. (A single reel you're watching can be added below.)",
   reels: "Couldn't read this tab. Reload it once, then open this panel again.",
+};
+
+/** The number of the reel you're watching on Facebook (a /reel/<number> address), or "". Read from the address only. */
+function reelIdOf(url) {
+  try {
+    const u = new URL(url || "");
+    if (u.protocol !== "https:" || !/^(www|web)\.facebook\.com$/.test(u.hostname)) return "";
+    return /^\/reel\/(\d{5,25})\/?$/.exec(u.pathname)?.[1] ?? "";
+  } catch {
+    return "";
+  }
+}
+
+function drawThisReel() {
+  const box = $("thisReel");
+  box.hidden = !thisReel;
+  if (!thisReel) return;
+  const isAdded = added.has(thisReel);
+  $("thisReelText").textContent = isAdded ? "You're watching a reel that is already in Freed." : "You're watching a reel.";
+  $("thisReelBtn").disabled = isAdded;
+  $("thisReelBtn").textContent = isAdded ? "Already added" : "Add this reel to Freed";
+}
+$("thisReelBtn").onclick = () => {
+  if (!thisReel || added.has(thisReel)) return;
+  chrome.tabs.create({ url: `${APP}added#add=${thisReel}` }); // the same hand-over as the list: you choose the category there
 };
 
 async function refresh() {
@@ -351,6 +378,8 @@ async function refresh() {
   const changed = tab?.id !== tabId;
   tabId = tab?.id ?? null;
   const place = placeOf(tab?.url);
+  thisReel = reelIdOf(tab?.url);
+  drawThisReel();
   let snap = null;
   if (place === "reels") {
     // The collector is put into the tab only now, and only on a Reels tab — never on other pages.
