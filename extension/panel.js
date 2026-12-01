@@ -21,12 +21,15 @@ let fetching = false;
 let added = new Set(); // numbers of the reels you've already added in Freed (the app sends them)
 let thisReel = ""; // the reel number when this tab is a single reel on Facebook
 let libraryAt = 0; // when the app last sent that list (ms); 0 = never
+let flagged = []; // added reels whose saved views look too low (the app sends them): { id, t, v, l }
 
 function setLibrary(lib) {
   added = new Set(Array.isArray(lib?.ids) ? lib.ids : []);
   libraryAt = lib?.at || 0;
+  flagged = Array.isArray(lib?.flagged) ? lib.flagged : [];
   for (const id of added) picked.delete(id); // can't add what you already have
   drawThisReel();
+  drawCheck();
 }
 let link = "unknown"; // Freed: unknown | checking | ok (it answers) | closed (no tab) | silent (open, no answer)
 let appTabIds = [];
@@ -362,11 +365,85 @@ function reelIdOf(url) {
 function drawThisReel() {
   const box = $("thisReel");
   box.hidden = !thisReel;
-  if (!thisReel) return;
+  if (!thisReel) {
+    $("thisViews").hidden = true;
+    return;
+  }
   const isAdded = added.has(thisReel);
   $("thisReelText").textContent = isAdded ? "You're watching a reel that is already in Freed." : "You're watching a reel.";
   $("thisReelBtn").disabled = isAdded;
   $("thisReelBtn").textContent = isAdded ? "Already added" : "Add this reel to Freed";
+  // an added reel: fix its saved views (only ever raised)
+  const row = $("thisViews");
+  row.hidden = !isAdded;
+  if (!isAdded) return;
+  const bad = flagged.find((f) => f.id === thisReel);
+  $("thisViewsText").textContent = bad
+    ? `Saved: ${compact(bad.v)} views · ${compact(bad.l)} reactions — the views look too low.`
+    : "Saved views not right? Enter what Facebook shows.";
+  if (readFor !== thisReel) void readViewsFromPage(thisReel);
+}
+
+/** "1.2M", "850K", "1,234" → a whole number (0 when it isn't one). */
+function parseCount(text) {
+  return parseNum(String(text || "").replace(/[,\s]/g, ""));
+}
+
+let readFor = ""; // the reel whose page was already read for a views number
+/** Looks once at the reel's own page for "… views" / "… plays" and puts it in the box (you can change it). Reads, never writes. */
+async function readViewsFromPage(id) {
+  readFor = id;
+  const input = $("thisViewsInput");
+  input.value = "";
+  try {
+    if (tabId == null) return;
+    const [res] = await chrome.scripting.executeScript({
+      target: { tabId },
+      func: () => {
+        const m = /([\d.,]+\s?[KMB]?)\s*(?:views|plays)\b/i.exec(document.body?.innerText || "");
+        return m ? m[1] : "";
+      },
+    });
+    const n = parseCount(res?.result);
+    if (n > 0 && thisReel === id && !input.value) input.value = compact(n);
+  } catch {
+    /* the page can't be read: type the number yourself */
+  }
+}
+$("thisViewsBtn").onclick = () => {
+  const n = parseCount($("thisViewsInput").value);
+  if (!thisReel || !added.has(thisReel)) return;
+  if (!(n > 0 && n <= 5e9)) {
+    $("thisViewsText").textContent = "Type the real number of views first, for example 1.2M or 850K.";
+    return;
+  }
+  chrome.tabs.create({ url: `${APP}added#views=${thisReel}:${n}` }); // Freed raises the saved number (never lowers it) and offers Undo
+};
+
+/** The reels whose saved views look too low: open one, check it, update it. */
+function drawCheck() {
+  const box = $("checkViews");
+  box.hidden = !flagged.length;
+  if (!flagged.length) return;
+  $("checkSummary").textContent = `Check views (${flagged.length})`;
+  $("checkList").replaceChildren(
+    ...flagged.map((f) => {
+      const li = document.createElement("li");
+      const t = document.createElement("span");
+      t.className = "check-t";
+      t.textContent = f.t || `reel ${f.id}`;
+      const m = document.createElement("span");
+      m.className = "note";
+      m.textContent = `Saved ${compact(f.v)} views · ${compact(f.l)} reactions`;
+      const open = document.createElement("button");
+      open.type = "button";
+      open.textContent = "Open";
+      open.setAttribute("aria-label", `Open ${f.t || f.id} on Facebook`);
+      open.onclick = () => chrome.tabs.create({ url: `https://www.facebook.com/reel/${f.id}/` });
+      li.append(t, m, open);
+      return li;
+    }),
+  );
 }
 $("thisReelBtn").onclick = () => {
   if (!thisReel || added.has(thisReel)) return;

@@ -80,3 +80,32 @@ describe("Facebook 'better than the page usually gets'", () => {
     expect(pageRatios(loose)(loose[5])).toBe(0.5);
   });
 });
+
+describe("extension: checking saved Facebook views", () => {
+  it("only a plain '#views=<video>:<number>' is accepted", async () => {
+    const { viewsOf } = await import("../../src/viewsupdate");
+    expect(viewsOf("#views=1886096802748778:1200000")).toEqual({ id: "1886096802748778", n: 1200000 });
+    for (const bad of [
+      "#views=1886096802748778:0",
+      "#views=12:500",
+      "#views=1886096802748778:12000000000",
+      "#views=1886096802748778:1e6",
+      "#views=abc:5",
+      "#add=1886096802748778",
+      "#views=1886096802748778:5&x=1",
+    ])
+      expect(viewsOf(bad)).toBeNull();
+  });
+
+  it("lists the reels with more reactions than views, most reactions first", async () => {
+    const { suspiciousViews } = await import("../../src/viewsupdate");
+    const m = [
+      { id: "1", t: "ok", v: 5000, l: 100 },
+      { id: "2", t: "low", v: 1000, l: 28000 },
+      { id: "3", t: "none", v: 0, l: 500 },
+      { id: "4", t: "nothing known", v: 0, l: 0 },
+    ];
+    expect(suspiciousViews(m).map((x) => x.id)).toEqual(["2", "3"]);
+    expect(suspiciousViews(m, 1).map((x) => x.id)).toEqual(["2"]);
+  });
+});

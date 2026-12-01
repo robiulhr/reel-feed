@@ -26,8 +26,13 @@
     const d = e.data;
     if (!d || d.source !== "reel-feed-app" || d.t !== "library" || !Array.isArray(d.ids)) return;
     const ids = d.ids.filter((x) => typeof x === "string" && /^\d{5,25}$/.test(x)).slice(0, 50000);
+    // reels whose saved views look too low (the panel lists them to check): only plain fields, capped
+    const flagged = (Array.isArray(d.flagged) ? d.flagged : [])
+      .filter((f) => f && typeof f.id === "string" && /^d{5,25}$/.test(f.id))
+      .slice(0, 200)
+      .map((f) => ({ id: f.id, t: String(f.t || "").slice(0, 120), v: Number(f.v) || 0, l: Number(f.l) || 0 }));
     try {
-      chrome.storage.local.set({ library: { ids, at: Date.now() } });
+      chrome.storage.local.set({ library: { ids, flagged, at: Date.now() } });
     } catch {}
   };
   window.addEventListener("message", onMessage);

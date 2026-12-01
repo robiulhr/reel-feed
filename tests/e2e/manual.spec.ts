@@ -56,6 +56,47 @@ test.describe("Facebook videos you add by link", () => {
     await page.route("**/api/fb/thumb/**", (r) => r.fulfill({ status: 404, body: "" }));
   });
 
+  test("#views=… (from the extension) raises a reel's saved views, never lowers them, and Undo puts it back", async ({ app: page }) => {
+    const id = "1886096802748778";
+    await page.addInitScript((vid) => {
+      const k = "ecomgy-reel-feed.v1";
+      if (sessionStorage.getItem("seeded")) return; // seed once (the fixture already opened the app, so the key exists)
+      sessionStorage.setItem("seeded", "1");
+      localStorage.setItem(
+        k,
+        JSON.stringify({
+          sv: 3,
+          tipsSeen: true,
+          manual: [
+            {
+              id: vid,
+              url: `https://www.facebook.com/reel/${vid}/`,
+              t: "Low views",
+              note: "",
+              by: "",
+              cats: ["sales"],
+              lists: [],
+              lg: "en",
+              at: 1700000000,
+              v: 1000,
+              l: 28000,
+            },
+          ],
+        }),
+      );
+    }, id);
+    const saved = () =>
+      page.evaluate((vid) => JSON.parse(localStorage.getItem("ecomgy-reel-feed.v1")!).manual.find((m: any) => m.id === vid)?.v, id);
+    await page.goto(`/#views=${id}:1200000`);
+    await expect(page.locator("#toast")).toContainText("Views updated: 1K → 1.2M");
+    await expect.poll(saved).toBe(1200000);
+    await page.locator("#toast").getByRole("button", { name: "Undo" }).click();
+    await expect.poll(saved).toBe(1000);
+    await page.evaluate((vid) => (location.hash = `#views=${vid}:500`), id); // lower: ignored
+    await expect(page.locator("#toast")).toContainText("Views not changed");
+    expect(await saved()).toBe(1000);
+  });
+
   test("several Freed tabs open at once: nothing one tab added is lost when another saves", async ({ app: page }) => {
     test.setTimeout(90_000); // three tabs at once: slow on a small CI machine
     const file = asFile(makeDataset());

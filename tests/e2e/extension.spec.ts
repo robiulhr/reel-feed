@@ -119,8 +119,9 @@ test.describe("extension side panel: which reels are already added", () => {
           onUpdated: { addListener() {} },
         },
         scripting: {
-          executeScript: async (o: { target: { tabId: number } }) => {
+          executeScript: async (o: { target: { tabId: number }; func?: unknown }) => {
             w.__injected.push(o.target.tabId);
+            if (o.func && opts().pageViews !== undefined) return [{ result: opts().pageViews }]; // the panel reading a reel page
             // an app that answers the bridge's hello
             if (opts().answers) setTimeout(() => w.__setLibrary({ ids: opts().ids ?? [], at: Date.now() }), 100);
             return [];
@@ -210,6 +211,48 @@ test.describe("extension side panel: which reels are already added", () => {
     });
     await page.goto(PANEL_URL);
     await expect(page.locator("#thisReel")).toBeVisible();
+  });
+
+  test("Check views: lists reels whose saved views look too low; Open goes to the reel", async ({ page }) => {
+    await open(page);
+    await expect(page.locator("#checkViews")).toBeHidden();
+    await page.evaluate(
+      (ids) =>
+        (window as any).__setLibrary({
+          ids,
+          at: Date.now(),
+          flagged: [{ id: ids[1], t: "Sales Training – Part 1", v: 1000, l: 28000 }],
+        }),
+      IDS,
+    );
+    await expect(page.locator("#checkViews")).toBeVisible();
+    await expect(page.locator("#checkSummary")).toHaveText("Check views (1)");
+    await page.locator("#checkViews summary").click();
+    await expect(page.locator("#checkList li")).toContainText("Saved 1K views · 28K reactions");
+    await page.locator("#checkList").getByRole("button", { name: /^Open/ }).click();
+    expect(await page.evaluate(() => (window as any).__created)).toEqual([`https://www.facebook.com/reel/${IDS[1]}/`]);
+  });
+
+  test("Update views on a reel you're watching: reads the page's number, you can change it, Freed gets #views=…", async ({ page }) => {
+    const id = IDS[1];
+    await page.addInitScript(
+      (o) => {
+        (window as any).__opts = o;
+      },
+      { tabUrl: `https://www.facebook.com/reel/${id}/`, pageViews: "1.2M" },
+    );
+    await page.goto(PANEL_URL);
+    await expect(page.locator("#thisViews")).toBeHidden(); // not added yet: nothing to update
+    await setLibrary(page, [id]);
+    await expect(page.locator("#thisViews")).toBeVisible();
+    await expect(page.locator("#thisViewsInput")).toHaveValue("1.2M"); // read from the page, never written to it
+    await page.locator("#thisViewsInput").fill("1,500,000");
+    await page.locator("#thisViewsBtn").click();
+    expect(await page.evaluate(() => (window as any).__created)).toEqual([`${APP}added#views=${id}:1500000`]);
+    await page.locator("#thisViewsInput").fill("abc");
+    await page.locator("#thisViewsBtn").click();
+    await expect(page.locator("#thisViewsText")).toContainText("Type the real number");
+    expect(await page.evaluate(() => (window as any).__created)).toHaveLength(1); // nothing was opened for the bad number
   });
 
   test("added reels get a green ✓ Added mark, are dimmed, can't be ticked, and are counted", async ({ page }) => {

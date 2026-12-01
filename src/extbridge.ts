@@ -8,16 +8,18 @@
  * extension says hello (it may have been installed or reloaded after the app opened).
  */
 import { state } from "./store";
+import { suspiciousViews } from "./viewsupdate";
 
 let last = "";
 
 /** Posts the ids of the added Facebook videos (only when they changed, unless `force`). */
 export function announceAdded(force = false) {
   const ids = state.manual.map((m) => m.id);
-  const key = ids.join(",");
+  const flagged = suspiciousViews(state.manual); // reels whose saved views look too low: the extension lists them to check
+  const key = `${ids.join(",")}|${flagged.map((f) => `${f.id}:${f.v}`).join(",")}`;
   if (!force && key === last) return;
   last = key;
-  window.postMessage({ source: "reel-feed-app", t: "library", ids }, location.origin);
+  window.postMessage({ source: "reel-feed-app", t: "library", ids, flagged }, location.origin);
 }
 
 export function startExtBridge() {

@@ -262,3 +262,34 @@ body.empty footer {
   padding: 8px 12px;
   align-items: center;
 }
+
+#thisViews[hidden],
+#checkViews[hidden] {
+  display: none;
+}
+#thisViews {
+  padding: 4px 12px 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+#checkViews {
+  padding: 0 12px 8px;
+}
+#checkList {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  max-height: 220px;
+  overflow: auto;
+}
+#checkList li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 8px;
+  padding: 6px 0;
+  border-top: 1px solid var(--line, rgba(128, 128, 128, 0.25));
+}
+#checkList .check-t {
+  grid-column: 1 / -1;
+  font-size: 13px;
+}

@@ -20,6 +20,16 @@
       <span id="thisReelText" class="note"></span>
       <button id="thisReelBtn" type="button" class="primary">Add this reel to Freed</button>
     </section>
+    <section id="thisViews" class="row" aria-label="Views of this reel" hidden>
+      <span id="thisViewsText" class="note"></span>
+      <label>Real views <input id="thisViewsInput" type="text" inputmode="decimal" placeholder="e.g. 1.2M" size="9" /></label>
+      <button id="thisViewsBtn" type="button">Update views</button>
+    </section>
+    <details id="checkViews" hidden>
+      <summary id="checkSummary">Check views</summary>
+      <p class="note">Reels whose saved views look too low (more reactions than views). Open one, find its real views on Facebook, then use “Update views” above.</p>
+      <ul id="checkList" aria-label="Reels to check"></ul>
+    </details>
 
     <details id="guide" open>
       <summary>How to use this</summary>
