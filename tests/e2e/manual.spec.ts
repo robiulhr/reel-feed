@@ -95,16 +95,25 @@ test.describe("Facebook videos you add by link", () => {
     await expect(check.getByRole("link", { name: "Low views" })).toHaveAttribute("href", `https://www.facebook.com/reel/${id}/`);
     await expect(check.getByRole("link", { name: /Reels tab/ })).toHaveAttribute("href", "https://www.facebook.com/nike/reels/");
     await page.goto(`/#views=${id}:1200000`);
+    const dlg = page.locator(".dlg");
+    await expect(dlg).toContainText("Update views?"); // you see what would change first
+    await expect(dlg).toContainText("Low views");
+    await expect(dlg).toContainText("Saved 1K → page shows 1.2M");
+    await expect(dlg).toContainText("Will be raised");
+    expect(await saved()).toBe(1000); // nothing is saved until you confirm
+    await dlg.getByRole("button", { name: "Update 1 video" }).click();
     await expect(page.locator("#toast")).toContainText("Views updated: 1K → 1.2M");
     await expect.poll(saved).toBe(1200000);
     await page.locator("#toast").getByRole("button", { name: "Undo" }).click();
     await expect.poll(saved).toBe(1000);
     await page.evaluate((vid) => (location.hash = `#views=${vid}:500`), id); // lower: ignored
-    await expect(page.locator("#toast")).toContainText("Views not changed");
+    await expect(dlg).toContainText("Nothing to change");
+    await expect(dlg).toContainText("Kept: Freed already has more");
+    await dlg.getByRole("button", { name: "Close" }).click();
     expect(await saved()).toBe(1000);
   });
 
-  test("#views=a:n,b:n (a page's Reels tab) raises several at once, skips the ones that are already higher, one Undo", async ({
+  test("#views=a:n,b:n (a page's Reels tab) lists every video, raises several at once on confirm, skips the higher ones, one Undo", async ({
     app: page,
   }) => {
     const mk = (id: string, v: number) => ({
@@ -131,7 +140,14 @@ test.describe("Facebook videos you add by link", () => {
     const saved = () =>
       page.evaluate(() => Object.fromEntries(JSON.parse(localStorage.getItem("ecomgy-reel-feed.v1")!).manual.map((m: any) => [m.id, m.v])));
     await page.goto("/#views=1000000000001:1200000,1000000000002:80000,1000000000003:50000,1000000000009:777");
-    await expect(page.locator("#toast")).toContainText("Views raised on 2 videos (1 already fine)");
+    const dlg = page.locator(".dlg");
+    await expect(dlg).toContainText("2 will be raised");
+    await expect(dlg).toContainText("1 kept because Freed has more");
+    await expect(dlg).toContainText("1 are not in your library");
+    await expect(dlg.locator(".vr-row")).toHaveCount(4); // every video it mentioned is listed
+    expect(await saved()).toEqual({ "1000000000001": 0, "1000000000002": 5000, "1000000000003": 900000 }); // not before you confirm
+    await dlg.getByRole("button", { name: "Update 2 videos" }).click();
+    await expect(page.locator("#toast")).toContainText("Views raised on 2 videos");
     await expect.poll(saved).toEqual({ "1000000000001": 1200000, "1000000000002": 80000, "1000000000003": 900000 });
     await page.locator("#toast").getByRole("button", { name: "Undo" }).click();
     await expect.poll(saved).toEqual({ "1000000000001": 0, "1000000000002": 5000, "1000000000003": 900000 });

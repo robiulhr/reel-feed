@@ -5302,3 +5302,32 @@ a.hl-ch:hover {
   padding: 10px 0 4px;
   border-top: 1px solid var(--line, #3a3a3a);
 }
+.views-review {
+  display: flex;
+  flex-direction: column;
+  max-height: 46vh;
+  overflow: auto;
+  margin: 8px 0;
+}
+.vr-row {
+  padding: 8px 0;
+  border-top: 1px solid var(--line, #3a3a3a);
+}
+.vr-title {
+  font-weight: 600;
+  font-size: 14px;
+}
+.vr-nums,
+.vr-what {
+  font-size: 12px;
+  opacity: 0.8;
+}
+.vr-raise .vr-what {
+  font-weight: 600;
+  opacity: 1;
+}
+.vr-same,
+.vr-lower,
+.vr-missing {
+  opacity: 0.7;
+}

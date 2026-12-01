@@ -25,10 +25,13 @@
       <label>Real views <input id="thisViewsInput" type="text" inputmode="decimal" placeholder="e.g. 1.2M" size="9" /></label>
       <button id="thisViewsBtn" type="button">Update views</button>
     </section>
-    <section id="gridViews" class="row" aria-label="Update views from this page" hidden>
-      <span id="gridViewsText" class="note">The play counts in this grid are the real ones. Freed only ever raises a saved number.</span>
-      <button id="gridViewsBtn" type="button" class="primary">Update views from this page</button>
-    </section>
+    <details id="gridViews" open hidden>
+      <summary id="gridSummary">Views on this page</summary>
+      <p class="note">Facebook's grid shows each reel's real play count. Each row compares it with what Freed has saved. Freed only ever raises a saved number, and shows you what changes before it saves anything.</p>
+      <p id="gridViewsNote" class="note"></p>
+      <div class="row"><button id="gridViewsBtn" type="button" class="primary"></button></div>
+      <ul id="gridList" aria-label="Added reels on this page: saved views and the page's numbers"></ul>
+    </details>
     <details id="checkViews" hidden>
       <summary id="checkSummary">Check views</summary>
       <p class="note">Reels whose saved views look too low (more reactions than views). Open one, find its real views on Facebook, then use “Update views” above.</p>

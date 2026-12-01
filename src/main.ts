@@ -15,7 +15,7 @@ installErrorCatcher(); // first: anything that breaks from here on is caught and
 
 import { loadApi } from "./pool";
 import { onOtherTab, onSaveFailed, startVisit, state } from "./store";
-import { applyViews, viewsOf } from "./viewsupdate";
+import { viewsOf } from "./viewsupdate";
 import { initCloudDot, onConnectRequest } from "./cloud";
 import { addLocalLog } from "./locallog";
 import * as sync from "./sync";
@@ -161,14 +161,14 @@ async function boot() {
   document.documentElement.classList.remove("boot-home");
   if (opened.k !== "feed" && !startHome) applyCurrent(); // opened on a menu page / channel / More like this
   if (addAtStart.length) void openBulkAdd(addAtStart); // opened from the browser extension
-  if (viewsAtStart.length) applyViews(viewsAtStart);
+  if (viewsAtStart.length) void import("./viewsreview").then((m) => m.reviewViews(viewsAtStart)); // shows what would change; you confirm
   startExtBridge(); // tells the extension which Facebook videos you already have (and answers its hello)
   window.addEventListener("hashchange", () => {
     openAddLink();
     const v = viewsOf(location.hash);
     if (!v.length) return;
     history.replaceState(history.state, "", location.pathname + location.search);
-    applyViews(v);
+    void import("./viewsreview").then((m) => m.reviewViews(v));
   });
   console.info(`First video in ${Math.round(performance.now() - t0)} ms (from ${first.source})`);
 

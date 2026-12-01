@@ -40,6 +40,31 @@ test.describe("extension bridge (runs on Freed's own site)", () => {
     await expect.poll(() => saved(page)).toEqual([[], ["1141407915517139"]]);
   });
 
+  test("keeps the reels with wrong views and what Freed has saved for each, and drops anything malformed", async ({ app: page }) => {
+    await closeTips(page);
+    await install(page);
+    await expect.poll(() => saved(page)).toEqual([[]]);
+    await page.evaluate(() =>
+      window.postMessage(
+        {
+          source: "reel-feed-app",
+          t: "library",
+          ids: ["1141407915517139"],
+          flagged: [
+            { id: "1141407915517139", t: "Low views", v: 1000, l: 28000 },
+            { id: "abc", t: "not a number", v: 1, l: 2 },
+          ],
+          views: { "1141407915517139": 1000, abc: 5, "1141407915517140": -4, "1141407915517141": "9", "1141407915517142": 2500 },
+        },
+        location.origin,
+      ),
+    );
+    await expect.poll(() => page.evaluate(() => (window as any).__saved.length)).toBe(2);
+    const lib = await page.evaluate(() => (window as any).__saved[1].library);
+    expect(lib.flagged).toEqual([{ id: "1141407915517139", t: "Low views", v: 1000, l: 28000 }]);
+    expect(lib.views).toEqual({ "1141407915517139": 1000, "1141407915517142": 2500 });
+  });
+
   test("put in twice (the panel does that for tabs that were already open): one listener, it just asks again", async ({ app: page }) => {
     await closeTips(page);
     await install(page);
@@ -141,8 +166,8 @@ test.describe("extension side panel: which reels are already added", () => {
     await page.goto(PANEL_URL);
     await expect(page.locator("#list li")).toHaveCount(5);
   };
-  const setLibrary = (page: Page, ids: string[], at = Date.now()) =>
-    page.evaluate(([i, t]) => (window as any).__setLibrary({ ids: i, at: t }), [ids, at] as const);
+  const setLibrary = (page: Page, ids: string[], at = Date.now(), views: Record<string, number> = {}) =>
+    page.evaluate(([i, t, v]) => (window as any).__setLibrary({ ids: i, at: t, views: v }), [ids, at, views] as const);
 
   test("Freed isn't open: says so, offers to open it, marks nothing, blocks nothing", async ({ page }) => {
     await open(page);
@@ -255,14 +280,34 @@ test.describe("extension side panel: which reels are already added", () => {
     expect(await page.evaluate(() => (window as any).__created)).toHaveLength(1); // nothing was opened for the bad number
   });
 
-  test("a page's Reels tab: one button brings the saved views of the added reels up to the grid's play counts", async ({ page }) => {
+  test("a page's Reels tab: every added reel is listed with saved vs the page's number, and what will happen to it", async ({ page }) => {
     await open(page);
     await expect(page.locator("#gridViews")).toBeHidden(); // nothing added yet
-    await setLibrary(page, [IDS[1], IDS[3]]);
-    await expect(page.locator("#gridViewsBtn")).toHaveText("Update views of 2 added reels from this page");
+    // the grid shows 20K, 40K and 50K for these three; Freed has 5K, 90K and 50K saved
+    await setLibrary(page, [IDS[1], IDS[3], IDS[4]], Date.now(), { [IDS[1]]: 5000, [IDS[3]]: 90000, [IDS[4]]: 50000 });
+    await expect(page.locator("#gridSummary")).toHaveText("Views of the 3 added reels on this page · 1 to raise");
+    await expect(page.locator("#gridViewsNote")).toContainText("1 to raise · 1 same · 1 kept (Freed has more)");
+    const rows = page.locator("#gridList li");
+    await expect(rows).toHaveCount(3); // every added reel, not only the ones that change
+    await expect(rows.nth(0)).toContainText("Saved 5K → page shows 20K");
+    await expect(rows.nth(0)).toContainText("Will be raised");
+    await expect(rows.nth(1)).toContainText("Same as saved");
+    await expect(rows.nth(2)).toContainText("Saved 90K → page shows 40K");
+    await expect(rows.nth(2)).toContainText("Kept: Freed has more");
+    await expect(rows.nth(1).getByRole("button")).toHaveCount(0); // only the ones that change can be updated
+    await expect(page.locator("#gridViewsBtn")).toHaveText("Update all 1 in Freed…");
+    // one by one
+    await rows
+      .nth(0)
+      .getByRole("button", { name: /^Update/ })
+      .click();
+    expect(await page.evaluate(() => (window as any).__created)).toEqual([`${APP}added#views=${IDS[1]}:20000`]);
+    // or all that would be raised
     await page.locator("#gridViewsBtn").click();
-    // only the added reels, with the numbers the grid shows (20K and 40K)
-    expect(await page.evaluate(() => (window as any).__created)).toEqual([`${APP}added#views=${IDS[1]}:20000,${IDS[3]}:40000`]);
+    expect(await page.evaluate(() => (window as any).__created)).toEqual([
+      `${APP}added#views=${IDS[1]}:20000`,
+      `${APP}added#views=${IDS[1]}:20000`,
+    ]);
   });
 
   test("added reels get a green ✓ Added mark, are dimmed, can't be ticked, and are counted", async ({ page }) => {

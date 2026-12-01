@@ -28,11 +28,18 @@
     const ids = d.ids.filter((x) => typeof x === "string" && /^\d{5,25}$/.test(x)).slice(0, 50000);
     // reels whose saved views look too low (the panel lists them to check): only plain fields, capped
     const flagged = (Array.isArray(d.flagged) ? d.flagged : [])
-      .filter((f) => f && typeof f.id === "string" && /^d{5,25}$/.test(f.id))
+      .filter((f) => f && typeof f.id === "string" && /^\d{5,25}$/.test(f.id))
       .slice(0, 200)
       .map((f) => ({ id: f.id, t: String(f.t || "").slice(0, 120), v: Number(f.v) || 0, l: Number(f.l) || 0 }));
+    // what Freed has saved as each reel's views (the panel compares it with the page's numbers): plain numbers only, capped
+    const views = {};
+    if (d.views && typeof d.views === "object") {
+      for (const [id, n] of Object.entries(d.views).slice(0, 5000)) {
+        if (/^\d{5,25}$/.test(id) && typeof n === "number" && Number.isFinite(n) && n >= 0 && n <= 5e9) views[id] = Math.round(n);
+      }
+    }
     try {
-      chrome.storage.local.set({ library: { ids, flagged, at: Date.now() } });
+      chrome.storage.local.set({ library: { ids, flagged, views, at: Date.now() } });
     } catch {}
   };
   window.addEventListener("message", onMessage);

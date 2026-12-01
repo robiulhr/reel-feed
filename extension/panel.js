@@ -23,11 +23,14 @@ let thisReel = ""; // the reel number when this tab is a single reel on Facebook
 let libraryAt = 0; // when the app last sent that list (ms); 0 = never
 let gridFix = []; // the added reels on this page, with the play counts the grid shows
 let flagged = []; // added reels whose saved views look too low (the app sends them): { id, t, v, l }
+let saved = {}; // id -> the views Freed has saved for each added reel (the app sends them)
 
 function setLibrary(lib) {
   added = new Set(Array.isArray(lib?.ids) ? lib.ids : []);
   libraryAt = lib?.at || 0;
   flagged = Array.isArray(lib?.flagged) ? lib.flagged : [];
+  saved = lib?.views && typeof lib.views === "object" ? lib.views : {};
+  drawGrid();
   for (const id of added) picked.delete(id); // can't add what you already have
   drawThisReel();
   drawCheck();
@@ -203,10 +206,7 @@ function draw() {
   }
   const n = data.reels.length;
   const nAdded = data.reels.filter((r) => added.has(r.id)).length;
-  // The reels you already added are in this grid with their real play counts: offer to bring the saved numbers up to them
-  gridFix = data.reels.filter((r) => added.has(r.id) && r.views > 0).slice(0, 150);
-  $("gridViews").hidden = !gridFix.length;
-  $("gridViewsBtn").textContent = `Update views of ${gridFix.length} added reel${gridFix.length === 1 ? "" : "s"} from this page`;
+  drawGrid(); // the reels you already added are in this grid with their real play counts
   const linked = libraryAt > 0;
   $("status").textContent = data.running
     ? `Scrolling slowly… ${n} reels so far${linked ? ` · ${nAdded} already added` : ""}`
@@ -394,9 +394,72 @@ function parseCount(text) {
   return parseNum(String(text || "").replace(/[,\s]/g, ""));
 }
 
+/** Every added reel on this page: what Freed has saved, what the grid shows, and what would happen. */
+function viewsPlan() {
+  const order = { raise: 0, same: 1, lower: 2, none: 3 };
+  return (data?.reels || [])
+    .filter((r) => added.has(r.id))
+    .map((r) => {
+      const was = Object.hasOwn(saved, r.id) ? saved[r.id] : null; // null = Freed didn't say
+      const now = r.views > 0 ? Math.round(r.views) : 0;
+      const kind = !now ? "none" : was === null || now > was ? "raise" : now < was ? "lower" : "same";
+      return { id: r.id, was, now, kind, thumb: r.thumb };
+    })
+    .sort((a, b) => order[a.kind] - order[b.kind] || b.now - (b.was || 0) - (a.now - (a.was || 0)));
+}
+const KIND_TEXT = {
+  raise: "↑ Will be raised",
+  same: "Same as saved",
+  lower: "Kept: Freed has more",
+  none: "No number on the page",
+};
+function drawGrid() {
+  const plan = viewsPlan();
+  gridFix = plan.filter((p) => p.kind === "raise").slice(0, 150);
+  $("gridViews").hidden = !plan.length;
+  if (!plan.length) return;
+  const n = (k) => plan.filter((p) => p.kind === k).length;
+  $("gridSummary").textContent = `Views of the ${plan.length} added reel${plan.length === 1 ? "" : "s"} on this page · ${n("raise")} to raise`;
+  $("gridViewsNote").textContent = `${n("raise")} to raise · ${n("same")} same · ${n("lower")} kept (Freed has more) · ${n("none")} with no number on the page`;
+  const all = $("gridViewsBtn");
+  all.hidden = !gridFix.length;
+  all.textContent = `Update all ${gridFix.length} in Freed…`;
+  $("gridList").replaceChildren(
+    ...plan.map((p) => {
+      const li = document.createElement("li");
+      li.className = `kind-${p.kind}`;
+      const img = document.createElement("img");
+      img.alt = "";
+      img.referrerPolicy = "no-referrer";
+      if (p.thumb) img.src = p.thumb;
+      const box = document.createElement("div");
+      box.className = "g-info";
+      const title = document.createElement("div");
+      title.className = "g-title";
+      title.textContent = info[p.id]?.t || `Reel ${p.id}`;
+      const nums = document.createElement("div");
+      nums.className = "g-nums";
+      nums.textContent = `Saved ${p.was === null ? "unknown" : compact(p.was)} → page shows ${p.now ? compact(p.now) : "nothing"}`;
+      const kind = document.createElement("span");
+      kind.className = "g-kind";
+      kind.textContent = KIND_TEXT[p.kind];
+      box.append(title, nums, kind);
+      li.append(img, box);
+      if (p.kind === "raise") {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.textContent = "Update";
+        b.setAttribute("aria-label", `Update ${info[p.id]?.t || `reel ${p.id}`} to ${compact(p.now)} in Freed`);
+        b.onclick = () => chrome.tabs.create({ url: `${APP}added#views=${p.id}:${p.now}` }); // Freed shows what changes, then you confirm
+        li.append(b);
+      }
+      return li;
+    }),
+  );
+}
 $("gridViewsBtn").onclick = () => {
   if (!gridFix.length) return;
-  const list = gridFix.map((r) => `${r.id}:${Math.round(r.views)}`).join(",");
+  const list = gridFix.map((r) => `${r.id}:${r.now}`).join(",");
   chrome.tabs.create({ url: `${APP}added#views=${list}` }); // Freed raises the saved numbers (never lowers them) and offers one Undo
 };
 

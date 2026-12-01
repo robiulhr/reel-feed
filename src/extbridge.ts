@@ -16,10 +16,12 @@ let last = "";
 export function announceAdded(force = false) {
   const ids = state.manual.map((m) => m.id);
   const flagged = suspiciousViews(state.manual); // reels whose saved views look too low: the extension lists them to check
-  const key = `${ids.join(",")}|${flagged.map((f) => `${f.id}:${f.v}`).join(",")}`;
+  const views: Record<string, number> = {}; // what Freed has saved as each reel's views: the panel compares it with the page's grid
+  for (const m of state.manual) views[m.id] = m.v;
+  const key = `${state.manual.map((m) => `${m.id}:${m.v}`).join(",")}|${flagged.map((f) => `${f.id}:${f.v}`).join(",")}`;
   if (!force && key === last) return;
   last = key;
-  window.postMessage({ source: "reel-feed-app", t: "library", ids, flagged }, location.origin);
+  window.postMessage({ source: "reel-feed-app", t: "library", ids, flagged, views }, location.origin);
 }
 
 export function startExtBridge() {
