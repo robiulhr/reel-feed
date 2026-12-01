@@ -17,10 +17,10 @@ export function viewsOf(hash: string): { id: string; n: number } | null {
   return n > 0 && n <= MAX_VIEWS ? { id: m[1], n } : null;
 }
 
-/** Added reels whose saved views can't be right (more reactions than views): what the extension lists to check. */
+/** Added reels whose saved views can't be right (none saved, or more reactions than views): what the app and the extension list to check. */
 export function suspiciousViews(manual: Pick<ManualVideo, "id" | "t" | "v" | "l">[], max = 200) {
   return manual
-    .filter((m) => m.l > 0 && m.l > m.v)
+    .filter((m) => m.v === 0 || (m.l > 0 && m.l > m.v))
     .sort((a, b) => b.l - a.l)
     .slice(0, max)
     .map((m) => ({ id: m.id, t: m.t.slice(0, 120), v: m.v, l: m.l }));

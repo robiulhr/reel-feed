@@ -97,7 +97,7 @@ describe("extension: checking saved Facebook views", () => {
       expect(viewsOf(bad)).toBeNull();
   });
 
-  it("lists the reels with more reactions than views, most reactions first", async () => {
+  it("lists the reels with no views saved or more reactions than views, most reactions first", async () => {
     const { suspiciousViews } = await import("../../src/viewsupdate");
     const m = [
       { id: "1", t: "ok", v: 5000, l: 100 },
@@ -105,7 +105,7 @@ describe("extension: checking saved Facebook views", () => {
       { id: "3", t: "none", v: 0, l: 500 },
       { id: "4", t: "nothing known", v: 0, l: 0 },
     ];
-    expect(suspiciousViews(m).map((x) => x.id)).toEqual(["2", "3"]);
+    expect(suspiciousViews(m).map((x) => x.id)).toEqual(["2", "3", "4"]);
     expect(suspiciousViews(m, 1).map((x) => x.id)).toEqual(["2"]);
   });
 });

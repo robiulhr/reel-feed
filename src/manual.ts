@@ -702,7 +702,7 @@ function viewsCheck(odd: ReturnType<typeof suspiciousViews>) {
     el(
       "p",
       "ch-note",
-      'These videos have more reactions than views, so the saved views are probably too low. Open one, then use the extension panel on that Facebook tab: "Update views".',
+      'These videos have no views saved, or more reactions than views, so the saved views are probably too low. Open one, then use the extension panel on that Facebook tab: "Update views".',
     ),
   );
   for (const m of odd) {
