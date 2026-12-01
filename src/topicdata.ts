@@ -29,6 +29,12 @@ export interface TopicLink {
   x: string; // what it is, in your words
   at: number;
 }
+/** "Make this video by …": reminds you again and again from `from` days before `due`, every `every` days, until the topic is Made. */
+export interface Reminder {
+  due: string; // the day, "2026-12-31" (your own calendar day)
+  from: number; // start reminding this many days before it (0 = on the day itself)
+  every: number; // and nag again every this many days
+}
 export interface Topic {
   id: string;
   name: string;
@@ -39,6 +45,7 @@ export interface Topic {
   no: string[]; // "not about this": videos the automatic matching must leave out
   notes: TopicNote[]; // newest first
   links: TopicLink[]; // newest first
+  rm?: Reminder; // optional: a day to make the video by (see reminderdata.ts)
   at: number; // created
   up: number; // last changed (the newer one wins when two devices both changed the name, status, …)
 }
@@ -52,7 +59,7 @@ export const MAX_KEYWORDS = 12;
 
 export type TopicOp =
   | { t: "topicNew"; p: Topic }
-  | { t: "topicSet"; id: string; name: string; why: string; st: TopicStatus; kw: string[]; up: number }
+  | { t: "topicSet"; id: string; name: string; why: string; st: TopicStatus; kw: string[]; up: number; rm?: Reminder | null } // rm: undefined = leave it, null = remove it
   | { t: "topicDrop"; id: string }
   | { t: "topicVid"; id: string; v: string; m: "pin" | "unpin" | "skip" | "unskip"; at: number; ti?: string }
   | { t: "topicNote"; id: string; n: TopicNote } // empty text = delete that note
@@ -71,6 +78,18 @@ export function normKeywords(x: unknown): string[] {
     if (w && !out.includes(w)) out.push(w);
   }
   return out.slice(0, MAX_KEYWORDS);
+}
+
+/** A reminder from any source; undefined when it isn't a real day or can't be made sense of. */
+export function normReminder(x: any): Reminder | undefined {
+  if (!x || typeof x !== "object" || typeof x.due !== "string") return undefined;
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(x.due);
+  if (!m) return undefined;
+  const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+  if (d.getUTCFullYear() !== +m[1] || d.getUTCMonth() !== +m[2] - 1 || d.getUTCDate() !== +m[3]) return undefined; // 31 Feb…
+  const whole = (v: unknown, lo: number, hi: number, dflt: number) =>
+    Number.isFinite(Number(v)) ? Math.min(hi, Math.max(lo, Math.round(Number(v)))) : dflt;
+  return { due: x.due, from: whole(x.from, 0, 365, 14), every: whole(x.every, 1, 30, 3) };
 }
 
 const byNewest = <T extends { at: number }>(a: T, b: T) => b.at - a.at;
@@ -103,6 +122,7 @@ export function normTopic(x: any): Topic | null {
     linkIds.add(l.i);
     links.push({ i: l.i.slice(0, 40), u, x: str(l.x, 300), at: num(l.at) });
   }
+  const rm = normReminder(x.rm);
   return {
     id: x.id,
     name,
@@ -117,6 +137,7 @@ export function normTopic(x: any): Topic | null {
     ].slice(0, 2000),
     notes: notes.sort(byNewest).slice(0, MAX_TOPIC_NOTES),
     links: links.sort(byNewest).slice(0, MAX_TOPIC_LINKS),
+    ...(rm ? { rm } : {}),
     at: num(x.at),
     up: num(x.up) || num(x.at),
   };
@@ -159,6 +180,11 @@ export function applyTopicOp(topics: Topic[], op: TopicOp) {
       tp.why = str(op.why, 1000);
       if (STATUS.has(op.st)) tp.st = op.st;
       tp.kw = normKeywords(op.kw);
+      if (op.rm !== undefined) {
+        const r = normReminder(op.rm);
+        if (r) tp.rm = r;
+        else delete tp.rm;
+      }
       tp.up = op.up;
       break;
     }
@@ -211,7 +237,7 @@ export function mergeTopics(into: Topic[], from: unknown) {
       applyTopicOp(into, { t: "topicNew", p });
       continue;
     }
-    applyTopicOp(into, { t: "topicSet", id: p.id, name: p.name, why: p.why, st: p.st, kw: p.kw, up: p.up });
+    applyTopicOp(into, { t: "topicSet", id: p.id, name: p.name, why: p.why, st: p.st, kw: p.kw, up: p.up, rm: p.rm ?? null });
     for (const v of [...p.vids].reverse()) applyTopicOp(into, { t: "topicVid", id: p.id, v: v.id, m: "pin", at: v.at, ti: v.ti });
     // "not about this" marks are added, but never undo a pin that is already here
     for (const v of p.no)

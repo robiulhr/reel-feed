@@ -88,9 +88,9 @@ describe("playlists: cleaning, merging, order", () => {
 });
 
 describe("playlists: saved with your data, and the playback choices", () => {
-  it("go to the file (version 8) and back; an older file without playlists still loads", () => {
+  it("go to the file (version 9) and back; an older file without playlists still loads", () => {
     const file = toFile(s);
-    expect(file.v).toBe(8);
+    expect(file.v).toBe(9);
     const back = fromFile(JSON.parse(JSON.stringify(file)));
     expect(back.playlists[0].ids).toEqual(["aaaaaa", "bbbbbb"]);
     expect(fromFile({ v: 7, saved: ["x"] } as never).playlists).toEqual([]);

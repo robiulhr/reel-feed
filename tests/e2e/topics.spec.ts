@@ -1,6 +1,39 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
-import { closeTips, expect, menuPage, reload, test } from "./fixtures";
+import { closeTips, expect, gotoStart, menuPage, reload, test } from "./fixtures";
+
+const day = (plus = 0) => {
+  const d = new Date();
+  d.setDate(d.getDate() + plus);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
+/** Starts the app with one topic that has a reminder (and an old nudge record, if given). */
+async function withReminder(page: Page, rm: { due: string; from: number; every: number } | null, said?: string) {
+  await page.addInitScript(
+    ([r, last]) => {
+      if (sessionStorage.getItem("seeded")) return;
+      sessionStorage.setItem("seeded", "1");
+      const t = {
+        id: "t1",
+        name: "Year in review",
+        why: "",
+        st: "researching",
+        kw: ["year"],
+        vids: [],
+        no: [],
+        notes: [],
+        links: [],
+        at: 1700000000,
+        up: 1700000000,
+        ...(r ? { rm: r } : {}),
+      };
+      localStorage.setItem("ecomgy-reel-feed.v1", JSON.stringify({ sv: 3, tipsSeen: true, topics: [t] }));
+      localStorage.setItem("rf.openOn", "home");
+      if (last) localStorage.setItem("rf.remind", JSON.stringify({ t1: last }));
+    },
+    [rm, said ?? ""] as const,
+  );
+}
 
 async function wcagProblems(page: Page) {
   const r = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).exclude("#players").analyze();
@@ -186,5 +219,97 @@ test.describe("topics", () => {
     await menuPage(page, "drafts");
     await body.getByRole("button", { name: "Discard" }).click();
     await expect(body).toContainText("Nothing unfinished");
+  });
+});
+
+test.describe("topic reminders", () => {
+  test("set a reminder on a topic (end of this year, start 2 weeks before, every 3 days): it reads out, lists on the card, survives a reload, and can be removed with Undo", async ({
+    app: page,
+  }) => {
+    await closeTips(page);
+    await menuPage(page, "topics");
+    const body = page.locator("#panelBody");
+    await body.getByLabel("Name of a new topic").fill("Year in review");
+    await body.getByRole("button", { name: "＋ Start" }).click();
+    await expect(body.getByText("Optional. Pick a day you want to make this video by")).toBeVisible();
+    await body.getByRole("button", { name: "＋ Set a reminder" }).click();
+    const dlg = page.locator(".dlg");
+    expect(await wcagProblems(page)).toEqual([]); // the dialog
+    await dlg.getByRole("button", { name: "End of this year" }).click();
+    await dlg.getByLabel("Start reminding me").selectOption({ label: "2 weeks before" });
+    await dlg.getByLabel("How often").selectOption({ label: "Every 3 days" });
+    await dlg.getByRole("button", { name: "Save reminder" }).click();
+    await expect(body.locator(".topic-remind-line")).toContainText("due in");
+    await expect(body.locator(".topic-remind")).toContainText("from 14 days before, every 3 days, until it's Made");
+    expect(await wcagProblems(page)).toEqual([]); // the section on the topic page
+
+    await reload(page);
+    await menuPage(page, "topics");
+    await body.getByRole("button", { name: /Year in review/ }).click();
+    await expect(body.locator(".topic-remind-line")).toContainText("due in");
+    await body.getByRole("button", { name: "← All topics" }).click();
+    await expect(body.locator(".topic-card")).toContainText("🔔 due in");
+
+    await body.getByRole("button", { name: /Year in review/ }).click();
+    await body.getByRole("button", { name: "Remove", exact: true }).click();
+    await expect(body.getByRole("button", { name: "＋ Set a reminder" })).toBeVisible();
+    await page.locator("#toast").getByRole("button", { name: "Undo" }).click();
+    await expect(body.locator(".topic-remind-line")).toContainText("due in");
+  });
+
+  test("saving a reminder without a day is refused", async ({ app: page }) => {
+    await closeTips(page);
+    await menuPage(page, "topics");
+    const body = page.locator("#panelBody");
+    await body.getByLabel("Name of a new topic").fill("Later");
+    await body.getByRole("button", { name: "＋ Start" }).click();
+    await body.getByRole("button", { name: "＋ Set a reminder" }).click();
+    await page.locator(".dlg").getByRole("button", { name: "Save reminder" }).click();
+    await expect(page.locator("#toast")).toContainText("Pick a day first");
+  });
+
+  test("Home shows a Reminders card while it is on, and ✓ Made stops it (Undo brings it back)", async ({ app: page }) => {
+    await withReminder(page, { due: day(1), from: 14, every: 3 });
+    await gotoStart(page);
+    const card = page.locator("#homeRemind");
+    await expect(card).toBeVisible();
+    await expect(card).toContainText("Year in review");
+    await expect(card).toContainText("due tomorrow");
+    expect(await wcagProblems(page)).toEqual([]); // the card on Home
+    await card.getByRole("button", { name: "Mark Year in review as made" }).click();
+    await expect(card).toBeHidden();
+    await page.locator("#toast").getByRole("button", { name: "Undo" }).click();
+    await expect(card).toBeVisible();
+  });
+
+  test("Home shows nothing for a reminder that is a month away (it starts 14 days before)", async ({ app: page }) => {
+    await withReminder(page, { due: day(30), from: 14, every: 3 });
+    await gotoStart(page);
+    await expect(page.locator("#home")).toBeVisible();
+    await expect(page.locator("#homeRemind")).toBeHidden();
+  });
+
+  test("overdue shows in red words and keeps going until it is Made", async ({ app: page }) => {
+    await withReminder(page, { due: day(-3), from: 14, every: 3 });
+    await gotoStart(page);
+    await expect(page.locator("#homeRemind")).toContainText("3 days overdue");
+    expect(await wcagProblems(page)).toEqual([]); // the red overdue words are readable
+    await expect(page.locator("#homeRemind .remind-row.late")).toHaveCount(1);
+  });
+
+  test("opening the app says it, once, until it is time to say it again", async ({ app: page }) => {
+    await withReminder(page, { due: day(0), from: 14, every: 3 });
+    await gotoStart(page);
+    await expect(page.locator("#toast")).toContainText("Year in review: due today", { timeout: 10000 });
+    await expect(page.locator("#toast").getByRole("button", { name: "Open" })).toBeVisible();
+    await reload(page); // the same day, a minute later: not again
+    await page.waitForTimeout(4500);
+    await expect(page.locator("#toast")).not.toContainText("Year in review: due today");
+  });
+
+  test("it says it again after the days you chose", async ({ app: page }) => {
+    await withReminder(page, { due: day(2), from: 14, every: 3 }, day(-3)); // last said 3 days ago
+    await gotoStart(page);
+    await expect(page.locator("#toast")).toContainText("Year in review: due in 2 days", { timeout: 10000 });
   });
 });

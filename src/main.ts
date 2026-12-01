@@ -173,6 +173,9 @@ async function boot() {
   console.info(`First video in ${Math.round(performance.now() - t0)} ms (from ${first.source})`);
 
   showTipsIfNew();
+  // topic reminders: say it again if it is time (once the cloud data may have arrived too)
+  for (const ms of [3000, 25000])
+    window.setTimeout(() => state.topics.some((t) => t.rm) && void import("./reminders").then((m) => m.nagOnOpen()), ms);
   window.setTimeout(() => void dailyBackup(), 30000); // after the first sync, so the backup has your latest data
   window.setTimeout(warnIfTokenExpiring, 5000); // early warning before the GitHub token expires
   applyNetwork();

@@ -336,9 +336,18 @@ function watchEnd() {
   moreObs.observe(end);
 }
 
+/** The topics whose reminder is on (the card's code only loads when there is one). */
+function drawRemind() {
+  const on = state.topics.some((t) => t.rm && t.st !== "made");
+  els.homeRemind.hidden = !on;
+  if (on) void import("./reminders").then((m) => m.renderReminderCard(els.homeRemind));
+  else els.homeRemind.replaceChildren();
+}
+
 /** Draws Home (again). Cheap when nothing changed. */
 export function renderHome() {
   if (!isHome()) return;
+  drawRemind();
   drawCont();
   const changed = recompute();
   if (changed.row) drawRow();

@@ -9,8 +9,19 @@ import { ago, btn, el } from "./dom";
 import { clearDraft, keepDraft } from "./draft";
 import { feed, playList, renderTopic, savedShort } from "./feed";
 import { matchInLibrary, openTopicSearch, suggestWords, textSimilarity } from "./similar";
+import { daysUntil, describe, dayLabel, localDay, quickDays, whenText } from "./reminderdata";
 import { act, noteOf, state } from "./store";
-import { MAX_TOPIC_NOTE, newId, normKeywords, TOPIC_STATUSES, type Topic, type TopicStatus, topicById } from "./topicdata";
+import {
+  MAX_TOPIC_NOTE,
+  newId,
+  normKeywords,
+  normReminder,
+  type Reminder,
+  TOPIC_STATUSES,
+  type Topic,
+  type TopicStatus,
+  topicById,
+} from "./topicdata";
 import type { Short } from "./types";
 import { confirmDialog, toast } from "./ui";
 
@@ -43,10 +54,12 @@ function createTopic(name: string, kw: string[], first?: Short): string {
   if (first) pin(id, first);
   return id;
 }
-function edit(t: Topic, patch: Partial<Pick<Topic, "name" | "why" | "st" | "kw">>) {
+function edit(t: Topic, patch: Partial<Pick<Topic, "name" | "why" | "st" | "kw" | "rm">>) {
   const n = { ...t, ...patch };
-  act({ t: "topicSet", id: t.id, name: n.name, why: n.why, st: n.st, kw: n.kw, up: now() });
+  act({ t: "topicSet", id: t.id, name: n.name, why: n.why, st: n.st, kw: n.kw, up: now(), rm: n.rm ?? null });
 }
+/** Changes a topic (used by the reminders card on Home: "✓ Made"). */
+export const editTopic = edit;
 const pin = (id: string, s: Short) => act({ t: "topicVid", id, v: s.id, m: "pin", at: now(), ti: s.t });
 const unpin = (id: string, v: string) => act({ t: "topicVid", id, v, m: "unpin", at: now() });
 const skip = (id: string, v: string) => act({ t: "topicVid", id, v, m: "skip", at: now() });
@@ -206,6 +219,7 @@ function renderList(body: HTMLElement, rerender: () => void, app: AppApi) {
     const more = found(app, t, 99).length;
     const facts = [plural(t.vids.length, "video"), plural(t.notes.length, "note")];
     if (more) facts.push(`${more} more found`);
+    if (t.rm && t.st !== "made") facts.push(`🔔 ${whenText(daysUntil(t.rm.due))}`);
     card.append(top, el("div", "ch-note", facts.join(" · ")));
     if (t.why) card.append(el("div", "topic-card-why", t.why));
     card.append(el("div", "ch-note", `Updated ${ago(t.up)}`));
@@ -251,6 +265,7 @@ function renderDetail(body: HTMLElement, rerender: () => void, app: AppApi, t: T
   }
   body.append(status);
   body.append(el("p", t.why ? "topic-why" : "ch-note", t.why || "No “why” yet — tap ✎ Edit to note the angle you have in mind."));
+  body.append(reminderSection(t, rerender));
 
   const auto = found(app, t, 60);
   const pinned = pinnedShorts(t);
@@ -520,6 +535,121 @@ function renderDetail(body: HTMLElement, rerender: () => void, app: AppApi, t: T
 }
 
 /** Name, why, status and search words in one dialog. */
+// ---------- the reminder ----------
+function reminderSection(t: Topic, rerender: () => void) {
+  const sec = el("section", "topic-sec topic-remind");
+  sec.append(el("h4", "u-h", "🔔 Reminder"));
+  const rm = t.rm;
+  if (!rm) {
+    sec.append(
+      el("p", "ch-note", "Optional. Pick a day you want to make this video by, and Freed reminds you again and again until it's done."),
+      btn("＋ Set a reminder", () => void reminderDialog(t, rerender), "btn sm"),
+    );
+    return sec;
+  }
+  const made = t.st === "made";
+  const left = daysUntil(rm.due);
+  sec.append(
+    el(
+      "div",
+      `topic-remind-line${!made && left < 0 ? " late" : ""}`,
+      made ? "Made — the reminder has stopped." : `${whenText(left)} · ${dayLabel(rm.due)}`,
+    ),
+  );
+  sec.append(el("p", "ch-note", describe(rm)));
+  const acts = el("div", "topic-actions");
+  acts.append(
+    btn("✎ Change", () => void reminderDialog(t, rerender)),
+    btn("Remove", () => {
+      const old = structuredClone(rm);
+      edit(t, { rm: undefined });
+      rerender();
+      toast("Reminder removed", {
+        label: "Undo",
+        run: () => {
+          const now = topicById(state.topics, t.id);
+          if (now) edit(now, { rm: old });
+          rerender();
+        },
+      });
+    }),
+  );
+  sec.append(acts);
+  return sec;
+}
+
+const FROM: [number, string][] = [
+  [365, "From now"],
+  [30, "A month before"],
+  [14, "2 weeks before"],
+  [7, "A week before"],
+  [3, "3 days before"],
+  [0, "On the day"],
+];
+const EVERY: [number, string][] = [
+  [1, "Every day"],
+  [2, "Every 2 days"],
+  [3, "Every 3 days"],
+  [7, "Every week"],
+];
+function pick(options: [number, string][], value: number, label: string) {
+  const s = el("select");
+  s.setAttribute("aria-label", label);
+  for (const [v, text] of options) s.append(new Option(text, String(v)));
+  s.value = String(options.some(([v]) => v === value) ? value : options[0][0]);
+  return s;
+}
+function field(label: string, control: HTMLElement) {
+  const l = el("label", "topic-field");
+  l.append(el("span", "ch-note", label), control);
+  return l;
+}
+
+async function reminderDialog(t: Topic, rerender: () => void) {
+  const q = quickDays();
+  const box = el("div", "topic-edit");
+  box.append(
+    el("p", "ch-note", "Freed reminds you again and again until you mark the topic “Made”, and keeps going after the day if it isn't."),
+  );
+  const date = el("input", "ch-search");
+  date.type = "date";
+  date.min = localDay();
+  date.value = t.rm?.due ?? "";
+  date.setAttribute("aria-label", "Make this video by");
+  date.dataset.ownEnter = "1";
+  const quick = el("div", "chips topic-chips");
+  for (const [label, day] of [
+    ["End of this month", q.month],
+    ["End of this year", q.year],
+    ["In a week", q.week],
+  ] as const)
+    quick.append(
+      btn(
+        label,
+        () => {
+          date.value = day;
+        },
+        "",
+      ),
+    );
+  const from = pick(FROM, t.rm?.from ?? 14, "Start reminding me");
+  const every = pick(EVERY, t.rm?.every ?? 3, "How often");
+  box.append(field("Make this video by", date), quick, field("Start reminding me", from), field("Then remind me", every));
+  const ok = await confirmDialog({
+    title: `🔔 Reminder · ${t.name.slice(0, 60)}`,
+    extra: box,
+    confirm: "Save reminder",
+    cancel: "Cancel",
+    variant: "sheet",
+    onOpen: () => date.focus(),
+  });
+  if (!ok) return;
+  const rm: Reminder | undefined = normReminder({ due: date.value, from: Number(from.value), every: Number(every.value) });
+  if (!rm) return void toast("Pick a day first");
+  edit(t, { rm });
+  rerender();
+}
+
 async function editDialog(t: Topic, rerender: () => void) {
   const box = el("div", "topic-edit");
   const name = line("Name", "Name of the topic");

@@ -75,6 +75,7 @@ export const els = {
   homeRefresh: $<HTMLButtonElement>("homeRefresh"),
   homePull: $("homePull"),
   homeLong: $("homeLong"),
+  homeRemind: $("homeRemind"),
   homeCont: $("homeCont"),
   homeContRow: $("homeContRow"),
   tabbar: $("tabbar"),
