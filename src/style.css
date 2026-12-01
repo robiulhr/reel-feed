@@ -5269,4 +5269,28 @@ a.hl-ch:hover {
   height: 1px;
 }
 
-.views-check{margin:8px 0;padding:8px 12px;border:1px solid var(--line,#3a3a3a);border-radius:12px}.views-check summary{cursor:pointer;font-weight:600}.views-row{display:flex;flex-direction:column;gap:2px;padding:8px 0;border-top:1px solid var(--line,#3a3a3a)}.views-row a{color:inherit;font-weight:600}.views-n{font-size:12px;opacity:.7}
+.views-check {
+  margin: 8px 0;
+  padding: 8px 12px;
+  border: 1px solid var(--line, #3a3a3a);
+  border-radius: 12px;
+}
+.views-check summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.views-row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line, #3a3a3a);
+}
+.views-row a {
+  color: inherit;
+  font-weight: 600;
+}
+.views-n {
+  font-size: 12px;
+  opacity: 0.7;
+}
