@@ -255,6 +255,16 @@ test.describe("extension side panel: which reels are already added", () => {
     expect(await page.evaluate(() => (window as any).__created)).toHaveLength(1); // nothing was opened for the bad number
   });
 
+  test("a page's Reels tab: one button brings the saved views of the added reels up to the grid's play counts", async ({ page }) => {
+    await open(page);
+    await expect(page.locator("#gridViews")).toBeHidden(); // nothing added yet
+    await setLibrary(page, [IDS[1], IDS[3]]);
+    await expect(page.locator("#gridViewsBtn")).toHaveText("Update views of 2 added reels from this page");
+    await page.locator("#gridViewsBtn").click();
+    // only the added reels, with the numbers the grid shows (20K and 40K)
+    expect(await page.evaluate(() => (window as any).__created)).toEqual([`${APP}added#views=${IDS[1]}:20000,${IDS[3]}:40000`]);
+  });
+
   test("added reels get a green ✓ Added mark, are dimmed, can't be ticked, and are counted", async ({ page }) => {
     await open(page);
     await setLibrary(page, [IDS[1], IDS[3]]);

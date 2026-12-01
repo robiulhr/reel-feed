@@ -21,6 +21,7 @@ let fetching = false;
 let added = new Set(); // numbers of the reels you've already added in Freed (the app sends them)
 let thisReel = ""; // the reel number when this tab is a single reel on Facebook
 let libraryAt = 0; // when the app last sent that list (ms); 0 = never
+let gridFix = []; // the added reels on this page, with the play counts the grid shows
 let flagged = []; // added reels whose saved views look too low (the app sends them): { id, t, v, l }
 
 function setLibrary(lib) {
@@ -202,6 +203,10 @@ function draw() {
   }
   const n = data.reels.length;
   const nAdded = data.reels.filter((r) => added.has(r.id)).length;
+  // The reels you already added are in this grid with their real play counts: offer to bring the saved numbers up to them
+  gridFix = data.reels.filter((r) => added.has(r.id) && r.views > 0).slice(0, 150);
+  $("gridViews").hidden = !gridFix.length;
+  $("gridViewsBtn").textContent = `Update views of ${gridFix.length} added reel${gridFix.length === 1 ? "" : "s"} from this page`;
   const linked = libraryAt > 0;
   $("status").textContent = data.running
     ? `Scrolling slowly… ${n} reels so far${linked ? ` · ${nAdded} already added` : ""}`
@@ -388,6 +393,12 @@ function drawThisReel() {
 function parseCount(text) {
   return parseNum(String(text || "").replace(/[,\s]/g, ""));
 }
+
+$("gridViewsBtn").onclick = () => {
+  if (!gridFix.length) return;
+  const list = gridFix.map((r) => `${r.id}:${Math.round(r.views)}`).join(",");
+  chrome.tabs.create({ url: `${APP}added#views=${list}` }); // Freed raises the saved numbers (never lowers them) and offers one Undo
+};
 
 let readFor = ""; // the reel whose page was already read for a views number
 /** Looks once at the reel's own page for "… views" / "… plays" and puts it in the box (you can change it). Reads, never writes. */

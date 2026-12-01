@@ -161,12 +161,12 @@ async function boot() {
   document.documentElement.classList.remove("boot-home");
   if (opened.k !== "feed" && !startHome) applyCurrent(); // opened on a menu page / channel / More like this
   if (addAtStart.length) void openBulkAdd(addAtStart); // opened from the browser extension
-  if (viewsAtStart) applyViews(viewsAtStart);
+  if (viewsAtStart.length) applyViews(viewsAtStart);
   startExtBridge(); // tells the extension which Facebook videos you already have (and answers its hello)
   window.addEventListener("hashchange", () => {
     openAddLink();
     const v = viewsOf(location.hash);
-    if (!v) return;
+    if (!v.length) return;
     history.replaceState(history.state, "", location.pathname + location.search);
     applyViews(v);
   });

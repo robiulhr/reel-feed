@@ -84,7 +84,11 @@ describe("Facebook 'better than the page usually gets'", () => {
 describe("extension: checking saved Facebook views", () => {
   it("only a plain '#views=<video>:<number>' is accepted", async () => {
     const { viewsOf } = await import("../../src/viewsupdate");
-    expect(viewsOf("#views=1886096802748778:1200000")).toEqual({ id: "1886096802748778", n: 1200000 });
+    expect(viewsOf("#views=1886096802748778:1200000")).toEqual([{ id: "1886096802748778", n: 1200000 }]);
+    expect(viewsOf("#views=1886096802748778:1200000,1141407915517139:65000")).toEqual([
+      { id: "1886096802748778", n: 1200000 },
+      { id: "1141407915517139", n: 65000 },
+    ]);
     for (const bad of [
       "#views=1886096802748778:0",
       "#views=12:500",
@@ -93,8 +97,10 @@ describe("extension: checking saved Facebook views", () => {
       "#views=abc:5",
       "#add=1886096802748778",
       "#views=1886096802748778:5&x=1",
+      "#views=1886096802748778:5,12:9", // one bad pair: nothing is used
+      "#views=1886096802748778:5,",
     ])
-      expect(viewsOf(bad)).toBeNull();
+      expect(viewsOf(bad)).toEqual([]);
   });
 
   it("lists the reels with no views saved or more reactions than views, most reactions first", async () => {

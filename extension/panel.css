@@ -264,8 +264,14 @@ body.empty footer {
 }
 
 #thisViews[hidden],
+#gridViews[hidden],
 #checkViews[hidden] {
   display: none;
+}
+#gridViews {
+  padding: 4px 12px 8px;
+  align-items: center;
+  flex-wrap: wrap;
 }
 #thisViews {
   padding: 4px 12px 8px;

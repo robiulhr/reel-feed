@@ -21,6 +21,22 @@ export function fbPagePicUrl(url: string): string {
 export const pageHref = (p: Pick<FbPage, "url" | "name">) =>
   p.url || `https://www.facebook.com/search/pages/?q=${encodeURIComponent(p.name)}`;
 
+/** The Reels tab of a Facebook page ("" when its address isn't known): the grid shows each reel's real play count. */
+export function reelsTabUrl(p: Pick<FbPage, "url">): string {
+  try {
+    const u = new URL(p.url);
+    if (!/(^|\.)facebook\.com$/.test(u.hostname)) return "";
+    if (u.pathname.startsWith("/profile.php")) {
+      const id = u.searchParams.get("id");
+      return id ? `https://www.facebook.com/profile.php?id=${encodeURIComponent(id)}&sk=reels_tab` : "";
+    }
+    const path = u.pathname.replace(/\/+$/, "").replace(/\/reels$/, "");
+    return path ? `https://www.facebook.com${path}/reels/` : "";
+  } catch {
+    return "";
+  }
+}
+
 /** "fb:md.zahid.hasan.390411" from a Facebook address or path; "fb:name" when there's only a name. */
 export function pageKey(name: string, path = ""): string {
   const slug = path

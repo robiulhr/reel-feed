@@ -67,13 +67,14 @@ test.describe("Facebook videos you add by link", () => {
         JSON.stringify({
           sv: 3,
           tipsSeen: true,
+          fbPages: [{ key: "fb:nike", name: "Nike", url: "https://www.facebook.com/nike/", ch: "" }],
           manual: [
             {
               id: vid,
               url: `https://www.facebook.com/reel/${vid}/`,
               t: "Low views",
               note: "",
-              by: "",
+              by: "fb:nike",
               cats: ["sales"],
               lists: [],
               lg: "en",
@@ -92,6 +93,7 @@ test.describe("Facebook videos you add by link", () => {
     await expect(check).toContainText("Check views (1)");
     await check.locator("summary").click();
     await expect(check.getByRole("link", { name: "Low views" })).toHaveAttribute("href", `https://www.facebook.com/reel/${id}/`);
+    await expect(check.getByRole("link", { name: /Reels tab/ })).toHaveAttribute("href", "https://www.facebook.com/nike/reels/");
     await page.goto(`/#views=${id}:1200000`);
     await expect(page.locator("#toast")).toContainText("Views updated: 1K → 1.2M");
     await expect.poll(saved).toBe(1200000);
@@ -100,6 +102,39 @@ test.describe("Facebook videos you add by link", () => {
     await page.evaluate((vid) => (location.hash = `#views=${vid}:500`), id); // lower: ignored
     await expect(page.locator("#toast")).toContainText("Views not changed");
     expect(await saved()).toBe(1000);
+  });
+
+  test("#views=a:n,b:n (a page's Reels tab) raises several at once, skips the ones that are already higher, one Undo", async ({
+    app: page,
+  }) => {
+    const mk = (id: string, v: number) => ({
+      id,
+      url: `https://www.facebook.com/reel/${id}/`,
+      t: `Reel ${id}`,
+      note: "",
+      by: "",
+      cats: ["sales"],
+      lists: [],
+      lg: "en",
+      at: 1700000000,
+      v,
+      l: 0,
+    });
+    await page.addInitScript(
+      (rows) => {
+        if (sessionStorage.getItem("seeded")) return;
+        sessionStorage.setItem("seeded", "1");
+        localStorage.setItem("ecomgy-reel-feed.v1", JSON.stringify({ sv: 3, tipsSeen: true, manual: rows }));
+      },
+      [mk("1000000000001", 0), mk("1000000000002", 5000), mk("1000000000003", 900000)],
+    );
+    const saved = () =>
+      page.evaluate(() => Object.fromEntries(JSON.parse(localStorage.getItem("ecomgy-reel-feed.v1")!).manual.map((m: any) => [m.id, m.v])));
+    await page.goto("/#views=1000000000001:1200000,1000000000002:80000,1000000000003:50000,1000000000009:777");
+    await expect(page.locator("#toast")).toContainText("Views raised on 2 videos (1 already fine)");
+    await expect.poll(saved).toEqual({ "1000000000001": 1200000, "1000000000002": 80000, "1000000000003": 900000 });
+    await page.locator("#toast").getByRole("button", { name: "Undo" }).click();
+    await expect.poll(saved).toEqual({ "1000000000001": 0, "1000000000002": 5000, "1000000000003": 900000 });
   });
 
   test("several Freed tabs open at once: nothing one tab added is lost when another saves", async ({ app: page }) => {

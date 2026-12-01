@@ -8,7 +8,7 @@ import { catChooser } from "./catpicker";
 import { clickable } from "./a11y";
 import { cloudLine } from "./cloud";
 import { ago, btn, compact, el, nowSec } from "./dom";
-import { fallbackTitle, fbIdFromLink, fbPagePicUrl, fbThumbUrl, pageHref, pageKey } from "./fbdata";
+import { fallbackTitle, fbIdFromLink, fbPagePicUrl, fbThumbUrl, pageHref, pageKey, reelsTabUrl } from "./fbdata";
 import { app, feed, playList, refreshManual, renderSave } from "./feed";
 import { listLabel, LISTS_EVENT, pickLists } from "./lists";
 import { selectableGrid, setFbPageOpener } from "./explore";
@@ -694,7 +694,10 @@ const listsLabel = (h: string) => {
 };
 setFbPageOpener(openFbPage);
 
-/** Added reels whose saved views look too low: open each on Facebook, and the extension there reads the real number. */
+/**
+ * Added reels whose saved views look too low, by page. Open a page's Reels tab and scroll: the browser extension
+ * sees each reel's real play count there and offers to update the ones you added.
+ */
 function viewsCheck(odd: ReturnType<typeof suspiciousViews>) {
   const box = el("details", "views-check");
   box.append(el("summary", "", `Check views (${odd.length})`));
@@ -702,17 +705,36 @@ function viewsCheck(odd: ReturnType<typeof suspiciousViews>) {
     el(
       "p",
       "ch-note",
-      'These videos have no views saved, or more reactions than views, so the saved views are probably too low. Open one, then use the extension panel on that Facebook tab: "Update views".',
+      "These videos have no views saved, or more reactions than views, so the saved views are probably too low. Open the page's Reels tab and scroll: the extension panel there shows an update button for the reels you added.",
     ),
   );
-  for (const m of odd) {
-    const row = el("div", "views-row");
-    const a = el("a", "", m.t || "Facebook video");
-    a.href = `https://www.facebook.com/reel/${m.id}/`;
-    a.target = "_blank";
-    a.rel = "noopener";
-    row.append(a, el("span", "views-n", `${compact(m.v)} views saved · ${compact(m.l)} reactions`));
-    box.append(row);
+  const groups = new Map<string, ReturnType<typeof suspiciousViews>>();
+  for (const o of odd) {
+    const key = state.manual.find((m) => m.id === o.id)?.by ?? "";
+    groups.set(key, [...(groups.get(key) ?? []), o]);
+  }
+  for (const [key, list] of groups) {
+    const page = state.fbPages.find((p) => p.key === key);
+    const tab = page ? reelsTabUrl(page) : "";
+    const head = el("div", "views-page");
+    head.append(el("strong", "", `${page?.name ?? "Pages we don't know"} · ${list.length}`));
+    if (tab) {
+      const a = el("a", "btn sm primary", "Open its Reels tab ↗");
+      a.href = tab;
+      a.target = "_blank";
+      a.rel = "noopener";
+      head.append(a);
+    }
+    box.append(head);
+    for (const m of list) {
+      const row = el("div", "views-row");
+      const a = el("a", "", m.t || "Facebook video");
+      a.href = `https://www.facebook.com/reel/${m.id}/`;
+      a.target = "_blank";
+      a.rel = "noopener";
+      row.append(a, el("span", "views-n", `${compact(m.v)} views saved · ${compact(m.l)} reactions`));
+      box.append(row);
+    }
   }
   return box;
 }
