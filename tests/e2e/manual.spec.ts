@@ -87,6 +87,11 @@ test.describe("Facebook videos you add by link", () => {
     }, id);
     const saved = () =>
       page.evaluate((vid) => JSON.parse(localStorage.getItem("ecomgy-reel-feed.v1")!).manual.find((m: any) => m.id === vid)?.v, id);
+    await page.goto("/added"); // the Added page lists reels whose views look too low
+    const check = page.locator(".views-check");
+    await expect(check).toContainText("Check views (1)");
+    await check.locator("summary").click();
+    await expect(check.getByRole("link", { name: "Low views" })).toHaveAttribute("href", `https://www.facebook.com/reel/${id}/`);
     await page.goto(`/#views=${id}:1200000`);
     await expect(page.locator("#toast")).toContainText("Views updated: 1K → 1.2M");
     await expect.poll(saved).toBe(1200000);

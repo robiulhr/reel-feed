@@ -17,6 +17,7 @@ import { act, type FbPage, fbShortId, type ManualVideo, noteOf, state, writeNote
 import type { Short } from "./types";
 import { confirmDialog, toast } from "./ui";
 import { undoable } from "./backup";
+import { suspiciousViews } from "./viewsupdate";
 
 /** What the app's server found at a link (worker/src/fb.ts). */
 export interface FbMeta {
@@ -476,6 +477,8 @@ export function renderAdded(body: HTMLElement, rerender: () => void) {
   body.append(btn("＋ Add several at once", () => void openBulkAdd(), "btn sv-play"));
   body.append(cloud);
   const all = state.manual;
+  const odd = suspiciousViews(all);
+  if (odd.length) body.append(viewsCheck(odd));
   if (!all.length) {
     body.append(
       el(
@@ -690,3 +693,26 @@ const listsLabel = (h: string) => {
   return `${ls.map((l) => l.icon).join(" ")} ${ls.length === 1 ? ls[0].name : `${ls.length} lists`}`;
 };
 setFbPageOpener(openFbPage);
+
+/** Added reels whose saved views look too low: open each on Facebook, and the extension there reads the real number. */
+function viewsCheck(odd: ReturnType<typeof suspiciousViews>) {
+  const box = el("details", "views-check");
+  box.append(el("summary", "", `Check views (${odd.length})`));
+  box.append(
+    el(
+      "p",
+      "ch-note",
+      'These videos have more reactions than views, so the saved views are probably too low. Open one, then use the extension panel on that Facebook tab: "Update views".',
+    ),
+  );
+  for (const m of odd) {
+    const row = el("div", "views-row");
+    const a = el("a", "", m.t || "Facebook video");
+    a.href = `https://www.facebook.com/reel/${m.id}/`;
+    a.target = "_blank";
+    a.rel = "noopener";
+    row.append(a, el("span", "views-n", `${compact(m.v)} views saved · ${compact(m.l)} reactions`));
+    box.append(row);
+  }
+  return box;
+}
