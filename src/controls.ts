@@ -2,6 +2,7 @@
  * Player controls: play/pause, 10 s skip, the progress bar (drag to jump), speed, sound
  * (mute + volume), save, share, and refresh / "Get newer".
  */
+import { pauseDuringPopups } from "./a11y";
 import { shareLink } from "./router";
 import { videoCats } from "./rank";
 import { act, learn, persist, state } from "./store";
@@ -13,6 +14,19 @@ import { ago, el, fmtTime } from "./dom";
 import { els, flashIcon } from "./view";
 import { playback, playerHooks, pool } from "./player";
 import { app, applyData, feed, latestVersion, offerData, renderMeta, renderSave, resetFeed } from "./feed";
+
+// A popup (menu, sheet, dialog) is open: the Short stops, and plays on when the last one closes (if it was playing and you're still on it).
+pauseDuringPopups(() => {
+  const id = feed.cur?.id;
+  if (!id || !playback.playing) return;
+  pool.pause();
+  return () => {
+    const elsewhere = document.querySelector(
+      "#panel:not([hidden]), #page:not([hidden]), #home:not([hidden]), #watch:not([hidden]), .dlg-overlay",
+    );
+    if (feed.cur?.id === id && !elsewhere) pool.play();
+  };
+});
 
 export function togglePlay() {
   if (!feed.cur) return;

@@ -99,6 +99,18 @@ test.describe("Long-video player page", () => {
   });
 });
 
+test("a popup over the long video pauses it, and it plays on when the popup closes", async ({ app: page }) => {
+  await closeTips(page);
+  await openFirstLong(page);
+  await expect.poll(async () => (await watched(page))?.state).toBe(1);
+  await page.getByRole("button", { name: /Share/ }).click();
+  await expect(page.locator(".dlg")).toBeVisible();
+  await expect.poll(async () => (await watched(page))?.state).toBe(2); // paused behind the popup
+  await page.locator(".dlg-actions").getByRole("button", { name: "Close" }).click();
+  await expect(page.locator(".dlg")).toBeHidden();
+  await expect.poll(async () => (await watched(page))?.state).toBe(1); // plays on
+});
+
 test.describe("Long-video page: address, save, share", () => {
   test("it has its own address; Back returns to Home; a link and a refresh open it again", async ({ app: page }) => {
     await closeTips(page);

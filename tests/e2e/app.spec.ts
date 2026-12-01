@@ -128,6 +128,41 @@ test.describe("watching", () => {
   });
 });
 
+test.describe("popups pause the video", () => {
+  test("the ⋯ sheet pauses the playing Short and it plays on when the sheet closes", async ({ app: page }) => {
+    await closeTips(page);
+    await expect.poll(async () => (await player(page))?.state).toBe(1); // playing
+    await page.locator("#moreBtn").click();
+    await expect(page.locator("#moreSheet")).toBeVisible();
+    await expect.poll(async () => (await player(page))?.state).not.toBe(1); // paused behind the popup
+    await page.keyboard.press("Escape");
+    await expect(page.locator("#moreSheet")).toBeHidden();
+    await expect.poll(async () => (await player(page))?.state).toBe(1); // plays on
+  });
+
+  test("the menu pauses it and never makes it play", async ({ app: page }) => {
+    await closeTips(page);
+    await expect.poll(async () => (await player(page))?.state).toBe(1);
+    await page.locator("#menuBtn").click();
+    await expect(page.locator("#panel")).toBeVisible();
+    await expect.poll(async () => (await player(page))?.state).not.toBe(1);
+    await page.waitForTimeout(600);
+    expect((await player(page))?.state).not.toBe(1); // the menu itself never makes it play
+  });
+
+  test("a Short you paused yourself stays paused after a popup", async ({ app: page }) => {
+    await closeTips(page);
+    await expect.poll(async () => (await player(page))?.state).toBe(1);
+    await page.keyboard.press(" "); // pause it yourself
+    await expect.poll(async () => (await player(page))?.state).not.toBe(1);
+    await page.locator("#moreBtn").click();
+    await page.keyboard.press("Escape");
+    await expect(page.locator("#moreSheet")).toBeHidden();
+    await page.waitForTimeout(600);
+    expect((await player(page))?.state).not.toBe(1);
+  });
+});
+
 test.describe("menus", () => {
   test("History lists what you watched", async ({ app: page }) => {
     await closeTips(page);

@@ -8,6 +8,7 @@
  * It sits over Home, so Back (or Home) returns to Home exactly where you left it.
  * Loaded only when a long video is opened (its own small file).
  */
+import { pauseDuringPopups } from "./a11y";
 import { ago, btn, compact, el, nowSec } from "./dom";
 import { lengthLabel } from "./home";
 import { loadApi } from "./pool";
@@ -84,6 +85,26 @@ const time = (): number => {
   }
 };
 const here = () => cur?.list[at] ?? cur?.s;
+
+// A popup is open over the long video: it waits, and plays on when the last popup closes.
+pauseDuringPopups(() => {
+  const page = document.getElementById("watch");
+  if (!page || page.hidden || lastState !== 1) return;
+  const mine = cur;
+  try {
+    player.pauseVideo();
+  } catch {
+    return;
+  }
+  return () => {
+    if (cur !== mine || document.getElementById("watch")?.hidden) return;
+    try {
+      player.playVideo();
+    } catch {
+      /* the player is gone */
+    }
+  };
+});
 
 // ---------- parts of the page ----------
 interface Parts {

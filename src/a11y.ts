@@ -22,6 +22,40 @@ export interface Modal {
 }
 
 const stack: Modal[] = [];
+
+// ---------- the video waits while a popup is open ----------
+type Pauser = () => (() => void) | undefined;
+const pausers = new Set<Pauser>();
+let popups = 0;
+let carryOn: (() => void)[] = [];
+/**
+ * A player registers here. When the first popup (menu, sheet, dialog…) opens it is called: it pauses what plays and
+ * returns how to carry on, which runs once the last popup has closed (only if it was playing before).
+ */
+export function pauseDuringPopups(p: Pauser) {
+  pausers.add(p);
+}
+let carryTimer = 0;
+function popupOpened() {
+  if (popups++ > 0) return;
+  if (carryTimer) {
+    // another popup right after the last one: keep waiting, do not start up in between
+    window.clearTimeout(carryTimer);
+    carryTimer = 0;
+    return;
+  }
+  carryOn = [...pausers].map((p) => p()).filter((f): f is () => void => typeof f === "function");
+}
+function popupClosed() {
+  if (popups === 0 || --popups > 0) return;
+  // a tick later: if what the popup did moves to another video, the old one must not start up for a moment
+  carryTimer = window.setTimeout(() => {
+    carryTimer = 0;
+    const run = carryOn;
+    carryOn = [];
+    for (const f of run) f();
+  }, 0);
+}
 export const topModal = (): Modal | undefined => stack.at(-1);
 export const anyModalOpen = () => stack.length > 0 || !!document.querySelector(".dlg-overlay, .cost-overlay");
 
@@ -65,6 +99,7 @@ export function modal(root: HTMLElement, opts: { label: string; onRequestClose: 
       } // already open (e.g. switching menu tabs): keep focus where it is
       returnTo = document.activeElement as HTMLElement | null;
       stack.push(m);
+      popupOpened();
       root.hidden = false;
       const target = opts.focus?.() ?? visibleFocusables(root)[0] ?? root;
       target.focus({ preventScroll: true });
@@ -74,6 +109,7 @@ export function modal(root: HTMLElement, opts: { label: string; onRequestClose: 
       const i = stack.indexOf(m);
       if (i < 0) return;
       stack.splice(i, 1);
+      popupClosed();
       if (returnTo?.isConnected && !returnTo.closest("[hidden]")) returnTo.focus({ preventScroll: true });
       returnTo = null;
     },
@@ -141,6 +177,8 @@ export const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)"
  */
 export function holdFocus(overlay: HTMLElement, box: HTMLElement, label: string, onEscape: () => void): () => void {
   const closed = pushLayer(onEscape); // Back closes the dialog, like Esc
+  popupOpened();
+  let released = false;
   box.setAttribute("role", "dialog");
   box.setAttribute("aria-modal", "true");
   box.setAttribute("aria-label", label);
@@ -156,6 +194,10 @@ export function holdFocus(overlay: HTMLElement, box: HTMLElement, label: string,
   document.addEventListener("keydown", onKey, true);
   return () => {
     closed();
+    if (!released) {
+      released = true;
+      popupClosed();
+    }
     document.removeEventListener("keydown", onKey, true);
     if (returnTo?.isConnected && !returnTo.closest("[hidden]")) returnTo.focus({ preventScroll: true });
   };
