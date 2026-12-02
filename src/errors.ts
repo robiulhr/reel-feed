@@ -38,6 +38,11 @@ export function report(msg: string, where: string, stack?: string) {
 export function installErrorCatcher() {
   window.addEventListener("error", (e) => {
     const where = e.filename ? `${e.filename.split("/").pop()}:${e.lineno}:${e.colno}` : "window";
+    // a script from another site (Facebook's player, an extension) broke, not this app: note it, don't alarm
+    if (e.filename && !e.filename.startsWith(location.origin)) {
+      addLocalLog("error", false, `${(e.message || "error").slice(0, 160)} (other site: ${where})`);
+      return;
+    }
     report(e.message || String(e.error), where, e.error?.stack);
   });
   window.addEventListener("unhandledrejection", (e) => {
