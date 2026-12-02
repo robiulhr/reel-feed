@@ -23,7 +23,10 @@ export const GROUPS = [
 export type GroupId = (typeof GROUPS)[number]["id"];
 
 export const CATEGORIES = [
-  { id: "ads", label: "Meta & Google Ads", short: "Ads", group: "mkt" },
+  { id: "metaads", label: "Meta Ads (Facebook & Instagram)", short: "Meta ads", group: "mkt" },
+  { id: "googleads", label: "Google Ads (Search, YouTube & PMax)", short: "Google ads", group: "mkt" },
+  { id: "ads", label: "Ads in General (budgets, ROAS, other platforms)", short: "Ads", group: "mkt" },
+  { id: "agency", label: "Digital Marketing Agency", short: "Agency", group: "mkt" },
   { id: "marketing", label: "Marketing Strategy", short: "Marketing", group: "mkt" },
   { id: "branding", label: "Branding & Positioning", short: "Branding", group: "mkt" },
   { id: "creative", label: "Design & Creative", short: "Design", group: "mkt" },
@@ -32,6 +35,7 @@ export const CATEGORIES = [
   { id: "vidgrow", label: "Video Growth Tips", short: "Reach", group: "content" },
   { id: "ecom", label: "E-commerce", short: "E-com", group: "sell" },
   { id: "sales", label: "Sales & Customers", short: "Sales", group: "sell" },
+  { id: "wholesale", label: "Wholesale & Bulk Trade", short: "Wholesale", group: "sell" },
   { id: "bizlearn", label: "Business Learning", short: "Biz learn", group: "biz" },
   { id: "bizideas", label: "Business Ideas & Local Entrepreneurs", short: "Ideas", group: "biz" },
   { id: "stories", label: "Business Stories", short: "Stories", group: "biz" },

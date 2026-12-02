@@ -11,8 +11,8 @@ const sort = (v: VideoText, prior = {}) => pickCats(textScores(v), prior);
 
 describe("sorting a Short into categories", () => {
   it("uses the video's own words, English and Bangla", () => {
-    expect(sort({ title: "How I got a 13x ROAS with Meta ads" }).cats[0]).toBe("ads");
-    expect(sort({ title: "ফেসবুক অ্যাড রান করার আগে এটা জানুন" }).cats[0]).toBe("ads");
+    expect(sort({ title: "How I got a 13x ROAS with Meta ads" }).cats[0]).toBe("metaads");
+    expect(sort({ title: "ফেসবুক অ্যাড রান করার আগে এটা জানুন" }).cats[0]).toBe("metaads");
     expect(sort({ title: "Surah Al-Mulk beautiful recitation" }).cats[0]).toBe("quran");
     expect(sort({ title: "সূরা আর-রহমান তিলাওয়াত" }).cats[0]).toBe("quran");
     expect(sort({ title: "ChatGPT prompt that saves 2 hours" }).cats[0]).toBe("ai");
@@ -80,12 +80,12 @@ describe("sorting a Short into categories", () => {
     });
     expect(r.cats.length).toBeLessThanOrEqual(3);
     expect(["ads", "ecom"]).toContain(r.cats[0]);
-    expect(sort({ title: "Meta ads mistakes" }).cats).toEqual(["ads"]);
+    expect(sort({ title: "Meta ads mistakes" }).cats).toEqual(["metaads"]);
   });
 
   it("the channel's habits break near-ties but don't override clear words", () => {
     const prior = channelPrior({ waz: 1 }, []);
-    expect(sort({ title: "Facebook ads budget mistakes" }, prior).cats[0]).toBe("ads");
+    expect(sort({ title: "Facebook ads budget mistakes" }, prior).cats[0]).toBe("metaads");
   });
 
   it("ignores boilerplate a channel puts on every video", () => {
@@ -104,13 +104,13 @@ describe("sorting a Short into categories", () => {
     const r = ownBrand(sort({ title: "Internet offer: 30 GB in 99 taka" }), ["brandads", "brandfun"]);
     expect(r.cats[0]).toBe("brandads");
     expect(r.guessed).toBe(false);
-    expect(ownBrand(sort({ title: "Meta ads mistakes" }), ["marketing"]).cats).toEqual(["ads"]);
+    expect(ownBrand(sort({ title: "Meta ads mistakes" }), ["marketing"]).cats).toEqual(["metaads"]);
   });
 
   it("a company channel (Ghorerbazar, NVIDIA…): its Shorts go under Company Channels, in Brands & Companies", () => {
     const r = ownBrand(sort({ title: "Meta ads mistakes" }), ["brandch", "ai"]);
     expect(r.cats[0]).toBe("brandch");
-    expect(r.cats).toContain("ads");
+    expect(r.cats).toContain("metaads");
     expect(groupOf("brandch")).toBe("brands");
     expect(groupOf("comedy")).toBe("fun");
   });
@@ -119,7 +119,7 @@ describe("sorting a Short into categories", () => {
     const guess = sort({ title: "Have a nice day :)" }, channelPrior({}, ["growth"]));
     expect(withAiLabel(guess, "sales,ecom")).toEqual({ cats: ["sales", "ecom"], guessed: false });
     expect(withAiLabel(sort({ title: "Have a nice day :)" }), "facts")).toEqual({ cats: ["facts"], guessed: false });
-    expect(withAiLabel(sort({ title: "Meta ads mistakes" }), "comedy").cats).toEqual(["ads"]);
+    expect(withAiLabel(sort({ title: "Meta ads mistakes" }), "comedy").cats).toEqual(["metaads"]);
     expect(withAiLabel(guess, undefined)).toBe(guess);
     expect(withAiLabel(guess, "nope")).toBe(guess); // unknown ids are ignored
   });
@@ -134,7 +134,7 @@ describe("sorting a Short into categories", () => {
     // vague topics count for nothing
     expect(textScores({ title: "x", topics: ["Entertainment", "Lifestyle_(sociology)", "Society", "Business"] })).toEqual({});
     // a clear title wins over a topic
-    expect(sort({ title: "Facebook ads targeting for dentists", topics: ["Knowledge"] }).cats[0]).toBe("ads");
+    expect(sort({ title: "Facebook ads targeting for dentists", topics: ["Knowledge"] }).cats[0]).toBe("metaads");
   });
 
   it("detects the language", () => {
@@ -270,7 +270,7 @@ describe("politics and geopolitics", () => {
     expect(first("What happened next", { topics: ["Military"] })[0]).toBe("geopolitics");
   });
   it("does not take business titles", () => {
-    expect(first("Facebook ads targeting for dentists")[0]).toBe("ads");
+    expect(first("Facebook ads targeting for dentists")[0]).toBe("metaads");
     expect(first("How small shops price products to earn more profit")[0]).not.toBe("politics");
   });
 });
@@ -285,7 +285,7 @@ describe("business ideas and local entrepreneurs", () => {
     expect(first("অন্যরকম উদ্যোক্তা: ঘরে বসে আয়ের নতুন উপায়")[0]).toBe("bizideas");
   });
   it("does not swallow other business topics", () => {
-    expect(first("Facebook ads targeting for dentists")[0]).toBe("ads");
+    expect(first("Facebook ads targeting for dentists")[0]).toBe("metaads");
     expect(first("How Nike built its brand identity and positioning")[0]).not.toBe("bizideas");
   });
 });
@@ -311,7 +311,7 @@ describe("learning and video-type categories", () => {
 
   it("video types come after the topic: a tutorial about ads is Ads first", () => {
     const c = first("Facebook ads tutorial step by step for beginners | meta ads manager");
-    expect(c[0]).toBe("ads");
+    expect(c[0]).toBe("metaads");
     expect(c).toContain("tutorial");
     expect(groupOf("tutorial")).toBe("type");
   });
@@ -325,5 +325,53 @@ describe("learning and video-type categories", () => {
 
   it("an old saved choice of the Tutorial category still works", () => {
     expect(normCats(["tutorial", "ads"])).toEqual(["tutorial", "ads"]);
+  });
+});
+
+describe("Meta ads, Google ads, agency and wholesale", () => {
+  const cats = (title: string, tags: string[] = []) => pickCats(textScores({ title, tags }), {}).cats;
+
+  it("Meta and Google ads are two categories inside Marketing & Ads", () => {
+    expect(groupOf("metaads")).toBe("mkt");
+    expect(groupOf("googleads")).toBe("mkt");
+    expect(groupOf("ads")).toBe("mkt");
+  });
+
+  it("a Meta ads video goes to Meta Ads only, a Google ads video to Google Ads only", () => {
+    expect(cats("Facebook ads targeting for dentists")).toEqual(["metaads"]);
+    expect(cats("Instagram ads that sell: lookalike audiences")).toEqual(["metaads"]);
+    expect(cats("ফেসবুক অ্যাড রান করার আগে এটা জানুন")).toEqual(["metaads"]);
+    expect(cats("Google Ads Performance Max setup for beginners")[0]).toBe("googleads");
+    expect(cats("YouTube ads: how to get cheap views")[0]).toBe("googleads");
+    expect(cats("গুগল অ্যাড দিয়ে কাস্টমার পাওয়ার উপায়")[0]).toBe("googleads");
+    expect(cats("Google ads budget mistakes")).not.toContain("metaads");
+    expect(cats("Meta ads budget mistakes")).not.toContain("googleads");
+  });
+
+  it("a video about ads in general (no platform named) stays in Ads in General", () => {
+    expect(cats("How to read ROAS, CPM and CTR")[0]).toBe("ads");
+    expect(cats("TikTok ads creative testing")[0]).toBe("ads");
+  });
+
+  it("a video about both platforms may be in both, but not also in general", () => {
+    const c = cats("Meta ads vs Google ads: where to spend your first 100 dollars");
+    expect(c).toContain("metaads");
+    expect(c).toContain("googleads");
+    expect(c).not.toContain("ads");
+  });
+
+  it("agency talk goes to Digital Marketing Agency", () => {
+    expect(cats("How I started a digital marketing agency with zero clients")[0]).toBe("agency");
+    expect(cats("SMMA: how to land clients and set a monthly retainer")[0]).toBe("agency");
+    expect(cats("আপনার ডিজিটাল মার্কেটিং এজেন্সি কীভাবে শুরু করবেন")[0]).toBe("agency");
+    expect(groupOf("agency")).toBe("mkt");
+  });
+
+  it("wholesale talk goes to Wholesale & Bulk Trade, not E-commerce", () => {
+    expect(cats("Wholesale market tour: buying in bulk with a low MOQ")[0]).toBe("wholesale");
+    expect(cats("How to find a wholesale supplier and become a reseller")[0]).toBe("wholesale");
+    expect(cats("পাইকারি বাজার থেকে কম দামে পণ্য কেনার উপায়")[0]).toBe("wholesale");
+    expect(cats("Shopify store setup for beginners")[0]).toBe("ecom");
+    expect(groupOf("wholesale")).toBe("sell");
   });
 });

@@ -228,10 +228,10 @@ Scores are capped at ±20. Only **For You** uses them. Reset any time: Menu → 
 
 ## 5a. Categories — `src/categories.ts` (app) + `src/classify.ts` (rules; fetch, Worker, tests only)
 
-**14 main categories, 37 topics.** In Filters, tap a main category to pick all its topics (✓), or pick single topics (– = partly picked). In the top bar a fully picked main category shows as one chip.
-- 📣 **Marketing & Ads**: Meta & Google Ads · Marketing Strategy · Branding & Positioning · Design & Creative
+**14 main categories, 41 topics.** In Filters, tap a main category to pick all its topics (✓), or pick single topics (– = partly picked). In the top bar a fully picked main category shows as one chip.
+- 📣 **Marketing & Ads**: Meta Ads (Facebook & Instagram) · Google Ads (Search, YouTube, PMax) · Ads in General (budgets, ROAS, other platforms; a video about one platform is filed under that platform only) · Digital Marketing Agency (starting and running an agency, clients, retainers, SMMA) · Marketing Strategy · Branding & Positioning · Design & Creative
 - 🎬 **Content Creation**: Hook Ideas · Video Creation Tips (ideas, scripts, shooting, editing) · Video Growth Tips (views, reach, followers)
-- 🛒 **Selling**: E-commerce · Sales & Customers
+- 🛒 **Selling**: E-commerce · Sales & Customers · Wholesale & Bulk Trade (wholesale markets, MOQ, suppliers, resellers, distributors, importing; English and Bangla like পাইকারি)
 - 🏢 **Business & Learning**: Business Learning (start, run and grow a business) · **Business Ideas & Local Entrepreneurs** (ideas for small businesses and what real, often small and local, entrepreneurs do and how they started — e.g. Bangladeshi small-entrepreneur pages; English and Bangla keywords) · Business Stories (case studies) · Founders & Leaders (the people)
 - 💰 **Money & Career**: Money & Investing · Career & Skills
 - 🧠 **Mindset & Growth**: Self-growth

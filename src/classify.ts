@@ -21,6 +21,23 @@ const CLOSE: [CatId, CatId][] = [
   ["stories", "marketing"],
   ["ads", "marketing"],
   ["ads", "ecom"],
+  ["metaads", "ads"],
+  ["googleads", "ads"],
+  ["metaads", "googleads"],
+  ["metaads", "marketing"],
+  ["googleads", "marketing"],
+  ["metaads", "ecom"],
+  ["googleads", "ecom"],
+  ["agency", "marketing"],
+  ["agency", "ads"],
+  ["agency", "metaads"],
+  ["agency", "googleads"],
+  ["agency", "sales"],
+  ["agency", "bizlearn"],
+  ["wholesale", "ecom"],
+  ["wholesale", "sales"],
+  ["wholesale", "bizlearn"],
+  ["wholesale", "bizideas"],
   ["ecom", "sales"],
   ["marketing", "sales"],
   ["marketing", "creative"],
@@ -44,6 +61,7 @@ const CLOSE: [CatId, CatId][] = [
   ["hooks", "vidcreate"],
   ["hooks", "vidgrow"],
   ["hooks", "ads"],
+  ["hooks", "metaads"],
   ["hooks", "marketing"],
   ["vidcreate", "vidgrow"],
   ["vidcreate", "creative"],
@@ -57,6 +75,9 @@ const CLOSE: [CatId, CatId][] = [
   ["tutorial", "creative"],
   ["tutorial", "vidcreate"],
   ["tutorial", "ads"],
+  ["tutorial", "metaads"],
+  ["tutorial", "googleads"],
+  ["tutorial", "agency"],
   ["tutorial", "ecom"],
   ["tutorial", "bizlearn"],
   ["tutorial", "career"],
@@ -87,15 +108,24 @@ export const areClose = (a: string, b: string) => closeSet.has(`${a}|${b}`);
  */
 // biome-ignore format: keyword lists read better packed
 const LEX: Record<CatId, string[]> = {
+  metaads: [
+    "meta ads", "facebook ads", "facebook ad", "fb ads", "=fb ad", "instagram ads", "ads manager", "metaads", "facebookads", "fbads", "advantage+", "andromeda", "boost post", "boosting", "pixel", "conversion api", "=capi", "lookalike", "meta business", "business suite", "meta pixel", "ফেসবুক অ্যাড", "ফেসবুক এড", "ফেসবুক বিজ্ঞাপন", "মেটা অ্যাড", "মেটা এড", "বুস্ট", "পিক্সেল", "ইনস্টাগ্রাম অ্যাড", "ইনস্টাগ্রাম এড", "মেটা বিজ্ঞাপন",
+  ],
+  googleads: [
+    "google ads", "googleads", "gads", "adwords", "youtube ads", "performance max", "=pmax", "search ads", "display ads", "shopping ads", "keyword planner", "quality score", "=gclid", "google campaign", "demand gen", "google merchant", "গুগল অ্যাড", "গুগল এড", "গুগল বিজ্ঞাপন", "ইউটিউব অ্যাড", "ইউটিউব এড", "ইউটিউব বিজ্ঞাপন",
+  ],
+  agency: [
+    "marketing agency", "digital agency", "digital marketing agency", "ad agency", "advertising agency", "creative agency", "agency owner", "agency business", "agency model", "agency pricing", "agency growth", "agency client", "agency clients", "start an agency", "starting an agency", "run an agency", "running an agency", "scale my agency", "scale your agency", "grow your agency", "my agency", "your agency", "=smma", "retainer", "white label", "client onboarding", "client reporting", "get clients", "land clients", "sign clients", "cold outreach", "discovery call", "~agency", "এজেন্সি", "ডিজিটাল মার্কেটিং এজেন্সি", "মার্কেটিং এজেন্সি", "এজেন্সি ওনার", "~ক্লায়েন্ট", "রিটেইনার",
+  ],
+  wholesale: [
+    "wholesale", "=wholesaler", "wholesalers", "=b2b", "bulk order", "bulk buy", "bulk purchase", "bulk price", "bulk deal", "=moq", "minimum order", "reseller", "resell", "distributor", "distribution", "stockist", "carton", "private label", "trade show", "factory price", "factory direct", "manufacturer", "~manufactur", "~supplier", "alibaba", "=1688", "china import", "import from china", "~import", "~bulk", "paikari", "pikari", "paikar", "পাইকারি", "পাইকারী", "পাইকার", "হোলসেল", "হোল সেল", "পাইকারি বাজার", "আড়ত", "বাল্ক", "ডিস্ট্রিবিউটর", "ডিলার", "রিসেলার", "ইমপোর্ট", "আমদানি", "মোকাম", "বাজার থেকে কিনে",
+  ],
   ads: [
-    "meta ads", "facebook ads", "facebook ad", "fb ads", "=fb ad", "instagram ads", "google ads", "youtube ads",
-    "tiktok ads", "ads manager", "ad account", "ad creative", "ad set", "adset", "ad copy", "ad spend", "adspend",
+    "tiktok ads", "ad account", "ad creative", "ad set", "adset", "ad copy", "ad spend", "adspend",
     "=roas", "=cpm", "=cpc", "=ctr", "=cpa", "=cac", "media buy", "paid ads", "paid traffic", "paid social",
-    "retarget", "remarket", "pixel", "conversion api", "=capi", "targeting", "lookalike", "boost post", "boosting",
-    "performance market", "~campaign", "andromeda", "advantage+", "metaads", "facebookads", "googleads", "~ads",
-    "=ad", "ফেসবুক অ্যাড", "ফেসবুক এড", "ফেসবুক বিজ্ঞাপন", "মেটা অ্যাড", "মেটা এড", "অ্যাড রান", "এড রান", "বুস্ট",
-    "ক্যাম্পেইন", "টার্গেটিং", "পিক্সেল", "অ্যাডস", "এডস", "পেইড অ্যাড", "অ্যাড সেট", "এড সেট", "অ্যাড ক্রিয়েটিভ",
-    "~বিজ্ঞাপন",
+    "retarget", "remarket", "targeting", "boost post", "performance market", "~campaign", "~ads",
+    "=ad", "অ্যাড রান", "এড রান", "ক্যাম্পেইন", "টার্গেটিং", "অ্যাডস", "এডস", "পেইড অ্যাড", "অ্যাড সেট", "এড সেট",
+    "অ্যাড ক্রিয়েটিভ", "~বিজ্ঞাপন",
   ],
   marketing: [
     "marketing", "~brand", "copywrit", "storytelling", "funnel",
@@ -236,9 +266,9 @@ const LEX: Record<CatId, string[]> = {
     "ecommerce", "e-commerce", "=ecom", "shopify", "dropship", "amazon fba", "=fba", "=d2c", "=dtc", "online store",
     "online business", "product research", "winning product", "supplier", "alibaba", "inventory", "=cod",
     "cash on delivery", "courier", "~delivery", "returns", "f-commerce", "fcommerce", "f commerce", "~orders",
-    "checkout", "~store", "aov", "cart", "warehouse", "fulfil", "sourcing", "wholesale", "=etsy", "tiktok shop",
+    "checkout", "~store", "aov", "cart", "warehouse", "fulfil", "sourcing", "=etsy", "tiktok shop",
     "ই-কমার্স", "ইকমার্স", "ই কমার্স", "অনলাইন ব্যবসা", "অনলাইন বিজনেস", "এফ-কমার্স", "এফ কমার্স", "এফকমার্স",
-    "~অর্ডার", "ডেলিভারি", "কুরিয়ার", "রিটার্ন", "~প্রোডাক্ট", "সাপ্লায়ার", "ক্যাশ অন ডেলিভারি", "পাইকারি",
+    "~অর্ডার", "ডেলিভারি", "কুরিয়ার", "রিটার্ন", "~প্রোডাক্ট", "সাপ্লায়ার", "ক্যাশ অন ডেলিভারি",
     "সোর্সিং", "~স্টক", "~পেজ", "ওয়েবসাইট",
   ],
   sales: [
@@ -551,6 +581,12 @@ function topicFirst(cats: CatId[]): CatId[] {
   return i < 0 ? cats : [cats[i], ...cats.filter((_, j) => j !== i)];
 }
 
+/** A video about one ad platform (Meta, Google) is filed under that platform, not also under general ads. */
+function specificAds(cats: CatId[]): CatId[] {
+  if (!cats.includes("ads") || !(cats.includes("metaads") || cats.includes("googleads"))) return cats;
+  return cats.filter((c) => c !== "ads");
+}
+
 /** Picks a video's categories from its text scores and the channel's usual topics. */
 export function pickCats(text: Scores, prior: Prior): Sorted {
   const best = top(text)[0]?.[1] ?? 0;
@@ -567,7 +603,7 @@ export function pickCats(text: Scores, prior: Prior): Sorted {
       const bar = areClose(main, c) ? 0.5 : 0.8;
       if (own >= 1.5 && sc >= bar * mainScore) cats.push(c);
     }
-    return { cats: topicFirst(cats), guessed: best < CONFIDENT };
+    return { cats: topicFirst(specificAds(cats)), guessed: best < CONFIDENT };
   }
   const p = top(prior);
   if (!p.length) return { cats: [], guessed: true };
