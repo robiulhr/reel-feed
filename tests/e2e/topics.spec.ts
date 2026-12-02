@@ -245,12 +245,12 @@ test.describe("topic reminders", () => {
 
     await reload(page);
     await menuPage(page, "topics");
-    await body.getByRole("button", { name: /Year in review/ }).click();
+    await body.locator(".topic-card", { hasText: "Year in review" }).click();
     await expect(body.locator(".topic-remind-line")).toContainText("due in");
     await body.getByRole("button", { name: "← All topics" }).click();
     await expect(body.locator(".topic-card")).toContainText("🔔 due in");
 
-    await body.getByRole("button", { name: /Year in review/ }).click();
+    await body.locator(".topic-card", { hasText: "Year in review" }).click();
     await body.getByRole("button", { name: "Remove", exact: true }).click();
     await expect(body.getByRole("button", { name: "＋ Set a reminder" })).toBeVisible();
     await page.locator("#toast").getByRole("button", { name: "Undo" }).click();
@@ -376,5 +376,40 @@ test.describe("organising topics", () => {
     await reload(page);
     await menuPage(page, "topics");
     await expect(body.getByRole("button", { name: "#q1", exact: true })).toBeVisible();
+  });
+
+  test("star a topic to keep it first, group by label, and change several at once with Undo", async ({ app: page }) => {
+    await withTopics(page);
+    await closeTips(page);
+    await menuPage(page, "topics");
+    const body = page.locator("#panelBody");
+    await body.getByRole("button", { name: "Star Nike deal" }).click();
+    await expect.poll(() => names(page)).toEqual(["Nike deal", "Price war", "Andromeda"]);
+    await body.getByRole("button", { name: "Unstar Nike deal" }).click();
+    await expect(body.getByRole("button", { name: "Star Nike deal" })).toBeVisible();
+
+    await body.getByRole("button", { name: "Group by label" }).click();
+    await expect(body.locator(".topic-group")).toHaveText(["#ads · 2", "#brands · 2"]);
+    await body.getByRole("button", { name: "Group by label" }).click();
+
+    await body.getByRole("button", { name: "Select", exact: true }).click();
+    await body.getByLabel("Select Nike deal").check();
+    await body.getByLabel("Select Andromeda").check();
+    await expect(body.getByText("2 selected")).toBeVisible();
+    await body.getByLabel("Set status of selected").selectOption({ label: "Made" });
+    await expect(body.locator(".topic-pill.st-made")).toHaveCount(2);
+    await page.locator("#toast").getByRole("button", { name: "Undo" }).click();
+    await expect(body.locator(".topic-pill.st-made")).toHaveCount(0);
+
+    await body.getByRole("button", { name: "＋ Label" }).click();
+    await page.locator(".dlg").getByLabel("Label to add").fill("Q2");
+    await page.locator(".dlg").getByRole("button", { name: "Add label" }).click();
+    await expect(body.locator(".topic-card-labels", { hasText: "#q2" })).toHaveCount(2);
+
+    await body.getByRole("button", { name: "Delete", exact: true }).click();
+    await page.locator(".dlg").getByRole("button", { name: "Delete" }).click();
+    await expect.poll(() => names(page)).toEqual(["Price war"]);
+    await page.locator("#toast").getByRole("button", { name: "Undo" }).click();
+    await expect.poll(() => names(page)).toHaveLength(3);
   });
 });

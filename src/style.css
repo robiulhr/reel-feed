@@ -5402,3 +5402,47 @@ a.hl-ch:hover {
   opacity: 0.75;
   margin-top: 2px;
 }
+
+.topic-modes {
+  margin-bottom: 6px;
+}
+.topic-group {
+  margin: 14px 0 4px;
+  font-size: 13px;
+  opacity: 0.8;
+}
+.topic-item {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+}
+.topic-item .topic-card {
+  flex: 1;
+  min-width: 0;
+  padding-right: 44px;
+}
+.topic-star {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  min-width: 36px;
+  min-height: 36px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 20px;
+  cursor: pointer;
+}
+.topic-tick {
+  align-self: center;
+  width: 22px;
+  height: 22px;
+}
+.topic-bulk {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 0 10px;
+}

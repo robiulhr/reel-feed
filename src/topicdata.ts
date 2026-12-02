@@ -42,6 +42,7 @@ export interface Topic {
   st: TopicStatus;
   kw: string[]; // search words: finding videos in your library and on YouTube
   lb?: string[]; // your own labels (free words, like "ads" or "q1") to group and filter topics
+  pn?: true; // starred: kept at the top of the list
   vids: TopicVideo[]; // pinned, newest first
   no: string[]; // "not about this": videos the automatic matching must leave out
   notes: TopicNote[]; // newest first
@@ -61,7 +62,18 @@ export const MAX_LABELS = 8;
 
 export type TopicOp =
   | { t: "topicNew"; p: Topic }
-  | { t: "topicSet"; id: string; name: string; why: string; st: TopicStatus; kw: string[]; up: number; rm?: Reminder | null; lb?: string[] } // rm: undefined = leave it, null = remove it; lb: undefined = leave them
+  | {
+      t: "topicSet";
+      id: string;
+      name: string;
+      why: string;
+      st: TopicStatus;
+      kw: string[];
+      up: number;
+      rm?: Reminder | null;
+      lb?: string[];
+      pn?: boolean;
+    } // pn: undefined = leave it; rm: undefined = leave it, null = remove it; lb: undefined = leave them
   | { t: "topicDrop"; id: string }
   | { t: "topicVid"; id: string; v: string; m: "pin" | "unpin" | "skip" | "unskip"; at: number; ti?: string }
   | { t: "topicNote"; id: string; n: TopicNote } // empty text = delete that note
@@ -153,6 +165,7 @@ export function normTopic(x: any): Topic | null {
     links: links.sort(byNewest).slice(0, MAX_TOPIC_LINKS),
     ...(rm ? { rm } : {}),
     ...(lb.length ? { lb } : {}),
+    ...(x.pn === true ? { pn: true as const } : {}),
     at: num(x.at),
     up: num(x.up) || num(x.at),
   };
@@ -204,6 +217,10 @@ export function applyTopicOp(topics: Topic[], op: TopicOp) {
         const l = normLabels(op.lb);
         if (l.length) tp.lb = l;
         else delete tp.lb;
+      }
+      if (op.pn !== undefined) {
+        if (op.pn) tp.pn = true;
+        else delete tp.pn;
       }
       tp.up = op.up;
       break;
@@ -267,6 +284,7 @@ export function mergeTopics(into: Topic[], from: unknown) {
       up: p.up,
       rm: p.rm ?? null,
       lb: p.lb ?? [],
+      pn: !!p.pn,
     });
     for (const v of [...p.vids].reverse()) applyTopicOp(into, { t: "topicVid", id: p.id, v: v.id, m: "pin", at: v.at, ti: v.ti });
     // "not about this" marks are added, but never undo a pin that is already here
@@ -275,42 +293,6 @@ export function mergeTopics(into: Topic[], from: unknown) {
     for (const n of p.notes) applyTopicOp(into, { t: "topicNote", id: p.id, n });
     for (const l of p.links) applyTopicOp(into, { t: "topicLink", id: p.id, l });
   }
-}
-
-// ---------- finding and ordering (the topics page) ----------
-export type TopicSort = "updated" | "name" | "due" | "videos";
-export const SORTS: [TopicSort, string][] = [
-  ["updated", "Recently updated"],
-  ["name", "Name A–Z"],
-  ["due", "Due date"],
-  ["videos", "Most videos"],
-];
-
-/** Every label in use, most used first. */
-export function allLabels(topics: Topic[]): string[] {
-  const n = new Map<string, number>();
-  for (const t of topics) for (const l of t.lb ?? []) n.set(l, (n.get(l) ?? 0) + 1);
-  return [...n.keys()].sort((a, b) => (n.get(b) ?? 0) - (n.get(a) ?? 0) || a.localeCompare(b));
-}
-
-/** Does it match what was typed (every word, in the name, why, search words, labels or notes) and the chosen label? */
-export function matchesTopic(t: Topic, q: string, label = ""): boolean {
-  if (label && !(t.lb ?? []).includes(label)) return false;
-  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
-  if (!words.length) return true;
-  const hay = [t.name, t.why, ...t.kw, ...(t.lb ?? []), ...t.notes.map((n) => n.x)].join(" ").toLowerCase();
-  return words.every((w) => hay.includes(w));
-}
-
-/** A sorted copy. "Due date": soonest first, the ones with no day last; ties keep the newest first. */
-export function sortTopics(list: Topic[], how: TopicSort): Topic[] {
-  const out = [...list];
-  const byUp = (a: Topic, b: Topic) => b.up - a.up;
-  if (how === "name") out.sort((a, b) => a.name.localeCompare(b.name) || byUp(a, b));
-  else if (how === "videos") out.sort((a, b) => b.vids.length - a.vids.length || byUp(a, b));
-  else if (how === "due") out.sort((a, b) => (a.rm?.due ?? "9999").localeCompare(b.rm?.due ?? "9999") || byUp(a, b));
-  else out.sort(byUp);
-  return out;
 }
 
 /** A short unique id for a topic, a note or a link. */

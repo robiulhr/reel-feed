@@ -12,22 +12,18 @@ import { matchInLibrary, openTopicSearch, suggestWords, textSimilarity } from ".
 import { daysUntil, describe, dayLabel, localDay, quickDays, whenText } from "./reminderdata";
 import { act, noteOf, state } from "./store";
 import {
-  allLabels,
   MAX_TOPIC_NOTE,
-  matchesTopic,
   newId,
   normKeywords,
   normLabels,
   normReminder,
   type Reminder,
-  SORTS,
-  sortTopics,
   TOPIC_STATUSES,
   type Topic,
-  type TopicSort,
   type TopicStatus,
   topicById,
 } from "./topicdata";
+import { allLabels, groupByLabel, matchesTopic, SORTS, sortTopics, type TopicSort } from "./topicfind";
 import type { Short } from "./types";
 import { confirmDialog, toast } from "./ui";
 
@@ -60,9 +56,9 @@ function createTopic(name: string, kw: string[], first?: Short): string {
   if (first) pin(id, first);
   return id;
 }
-function edit(t: Topic, patch: Partial<Pick<Topic, "name" | "why" | "st" | "kw" | "rm" | "lb">>) {
+function edit(t: Topic, patch: Partial<Pick<Topic, "name" | "why" | "st" | "kw" | "rm" | "lb" | "pn">>) {
   const n = { ...t, ...patch };
-  act({ t: "topicSet", id: t.id, name: n.name, why: n.why, st: n.st, kw: n.kw, up: now(), rm: n.rm ?? null, lb: n.lb ?? [] });
+  act({ t: "topicSet", id: t.id, name: n.name, why: n.why, st: n.st, kw: n.kw, up: now(), rm: n.rm ?? null, lb: n.lb ?? [], pn: !!n.pn });
 }
 /** Changes a topic (used by the reminders card on Home: "✓ Made"). */
 export const editTopic = edit;
@@ -148,7 +144,17 @@ function videoRow(app: AppApi, s: Short | undefined, fallback: { id: string; ti:
 }
 
 // ---------- the page ----------
-const view = { open: "", status: "all" as TopicStatus | "all", more: 10, q: "", label: "", sort: "updated" as TopicSort };
+const view = {
+  open: "",
+  status: "all" as TopicStatus | "all",
+  more: 10,
+  q: "",
+  label: "",
+  sort: "updated" as TopicSort,
+  group: false,
+  select: false,
+  picked: new Set<string>(),
+};
 
 /** Opens the Menu's Topics page on this topic (used by Search). */
 export function showTopic(id: string) {
@@ -236,6 +242,32 @@ function renderList(body: HTMLElement, rerender: () => void, app: AppApi) {
   };
   tools.append(search, sort);
   body.append(tools);
+  const modes = el("div", "chips topic-modes");
+  const groupBtn = btn(
+    "Group by label",
+    () => {
+      view.group = !view.group;
+      groupBtn.setAttribute("aria-pressed", String(view.group));
+      groupBtn.classList.toggle("on", view.group);
+      drawList();
+    },
+    view.group ? "on" : "",
+  );
+  groupBtn.setAttribute("aria-pressed", String(view.group));
+  const selectBtn = btn(
+    "Select",
+    () => {
+      view.select = !view.select;
+      view.picked.clear();
+      rerender();
+    },
+    view.select ? "on" : "",
+  );
+  selectBtn.setAttribute("aria-pressed", String(view.select));
+  modes.append(groupBtn, selectBtn);
+  body.append(modes);
+  const bar = el("div", "topic-bulk");
+  if (view.select) body.append(bar);
   const labels = allLabels(state.topics);
   if (view.label && !labels.includes(view.label)) view.label = "";
   if (labels.length) {
@@ -263,8 +295,131 @@ function renderList(body: HTMLElement, rerender: () => void, app: AppApi) {
       state.topics.filter((x) => (view.status === "all" || x.st === view.status) && matchesTopic(x, view.q, view.label)),
       view.sort,
     );
-    for (const t of shown) list.append(card(t));
+    if (view.group) {
+      for (const g of groupByLabel(shown)) {
+        list.append(el("h4", "topic-group", g.label ? `#${g.label} · ${g.topics.length}` : `No label · ${g.topics.length}`));
+        for (const t of g.topics) list.append(item(t));
+      }
+    } else for (const t of shown) list.append(item(t));
     if (!shown.length) list.append(el("p", "ch-note", "No topic matches."));
+    drawBar(shown);
+  }
+  /** One row: the card, its ★, and (while selecting) a tick box. */
+  function item(t: Topic) {
+    const row = el("div", "topic-item");
+    if (view.select) {
+      const box = el("input", "topic-tick") as HTMLInputElement;
+      box.type = "checkbox";
+      box.setAttribute("aria-label", `Select ${t.name}`);
+      box.checked = view.picked.has(t.id);
+      box.onchange = () => {
+        if (box.checked) view.picked.add(t.id);
+        else view.picked.delete(t.id);
+        drawBar(shownNow());
+      };
+      row.append(box);
+    }
+    const star = btn(
+      t.pn ? "★" : "☆",
+      () => {
+        edit(t, { pn: t.pn ? undefined : true });
+        rerender();
+      },
+      "topic-star",
+    );
+    star.setAttribute("aria-label", t.pn ? `Unstar ${t.name}` : `Star ${t.name}`);
+    star.setAttribute("aria-pressed", String(!!t.pn));
+    row.append(card(t), star);
+    return row;
+  }
+  const shownNow = () => state.topics.filter((x) => (view.status === "all" || x.st === view.status) && matchesTopic(x, view.q, view.label));
+  /** The bar for the ticked topics: set the status, add a label, star, delete. */
+  function drawBar(shown: Topic[]) {
+    if (!view.select) return;
+    bar.replaceChildren();
+    const ids = [...view.picked].filter((id) => topicById(state.topics, id));
+    const all = btn(
+      ids.length === shown.length && shown.length ? "Select none" : "Select all",
+      () => {
+        if (ids.length === shown.length) view.picked.clear();
+        else for (const t of shown) view.picked.add(t.id);
+        rerender();
+      },
+      "btn sm",
+    );
+    bar.append(el("span", "ch-note", `${ids.length} selected`), all);
+    if (!ids.length) return;
+    const st = el("select", "topic-sort") as HTMLSelectElement;
+    st.setAttribute("aria-label", "Set status of selected");
+    st.append(new Option("Set status…", ""));
+    for (const s of TOPIC_STATUSES) st.append(new Option(s.label, s.id));
+    st.onchange = () =>
+      st.value && bulkChange(ids, () => ({ st: st.value as TopicStatus }), `Status set on ${plural(ids.length, "topic")}`);
+    bar.append(
+      st,
+      btn("＋ Label", () => void bulkLabel(ids), "btn sm"),
+      btn("☆ Star", () => bulkChange(ids, () => ({ pn: true }), `Starred ${plural(ids.length, "topic")}`), "btn sm"),
+      btn("Delete", () => void bulkDelete(ids), "btn sm danger"),
+    );
+  }
+  /** Changes every ticked topic in one go, with one Undo that puts each one back as it was. */
+  function bulkChange(ids: string[], patch: (t: Topic) => Partial<Pick<Topic, "st" | "lb" | "pn">>, done: string) {
+    const olds = ids.flatMap((id) => {
+      const t = topicById(state.topics, id);
+      return t ? [structuredClone(t)] : [];
+    });
+    for (const o of olds) {
+      const t = topicById(state.topics, o.id);
+      if (t) edit(t, patch(t));
+    }
+    rerender();
+    toast(done, {
+      label: "Undo",
+      run: () => {
+        for (const o of olds) {
+          const t = topicById(state.topics, o.id);
+          if (t) edit(t, { st: o.st, lb: o.lb, pn: o.pn });
+        }
+        rerender();
+      },
+    });
+  }
+  async function bulkLabel(ids: string[]) {
+    const input = line("A label, like ads or q1", "Label to add");
+    const ok = await confirmDialog({
+      title: `Add a label to ${plural(ids.length, "topic")}`,
+      extra: input,
+      confirm: "Add label",
+      cancel: "Cancel",
+      variant: "sheet",
+      onOpen: () => input.focus(),
+    });
+    const [label] = normLabels([input.value]);
+    if (!ok || !label) return;
+    bulkChange(ids, (t) => ({ lb: normLabels([...(t.lb ?? []), label]) }), `Added #${label} to ${plural(ids.length, "topic")}`);
+  }
+  async function bulkDelete(ids: string[]) {
+    const ok = await confirmDialog({
+      title: `Delete ${plural(ids.length, "topic")}?`,
+      body: "Their notes and pinned videos go too. The videos themselves stay in your library.",
+      confirm: "Delete",
+      danger: true,
+    });
+    if (!ok) return;
+    const olds = ids.flatMap((id) => {
+      const t = topicById(state.topics, id);
+      return t ? [structuredClone(t)] : [];
+    });
+    for (const o of olds) act({ t: "topicDrop", id: o.id });
+    view.picked.clear();
+    rerender();
+    toast(`Deleted ${plural(olds.length, "topic")}`, {
+      label: "Undo",
+      run: () => {
+        for (const o of olds) act({ t: "topicNew", p: o });
+        rerender();
+      },
+    });
   }
   function card(t: Topic) {
     const card = el("button", "topic-card");

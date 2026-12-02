@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { allLabels, applyTopicOp, matchesTopic, mergeTopics, normLabels, normTopic, sortTopics, type Topic } from "../../src/topicdata";
+import { applyTopicOp, mergeTopics, normLabels, normTopic, type Topic } from "../../src/topicdata";
+import { allLabels, groupByLabel, matchesTopic, sortTopics } from "../../src/topicfind";
 
 const topic = (over: Partial<Topic> = {}): Topic =>
   ({
@@ -78,5 +79,36 @@ describe("finding and ordering topics", () => {
     expect(sortTopics([a, b, c], "name").map((t) => t.id)).toEqual(["c", "a", "b"]);
     expect(sortTopics([a, b, c], "due").map((t) => t.id)).toEqual(["c", "a", "b"]);
     expect(sortTopics([a, b, c], "videos").map((t) => t.id)[0]).toBe("b");
+  });
+});
+
+describe("starred topics and groups", () => {
+  const a = topic({ id: "a", name: "A", up: 9, lb: ["ads"] });
+  const b = topic({ id: "b", name: "B", up: 5, pn: true });
+  const c = topic({ id: "c", name: "C", up: 7, lb: ["ads", "q1"] });
+
+  it("a star is kept, left alone by a change that says nothing, and removed by false", () => {
+    expect(normTopic({ id: "a", name: "A", pn: true })?.pn).toBe(true);
+    expect(normTopic({ id: "a", name: "A", pn: "yes" })).not.toHaveProperty("pn");
+    const topics = [topic()];
+    const set = { t: "topicSet" as const, id: "t1", name: "Price war", why: "", st: "researching" as const, kw: [] as string[] };
+    applyTopicOp(topics, { ...set, up: 10, pn: true });
+    expect(topics[0].pn).toBe(true);
+    applyTopicOp(topics, { ...set, up: 11 });
+    expect(topics[0].pn).toBe(true);
+    applyTopicOp(topics, { ...set, up: 12, pn: false });
+    expect(topics[0]).not.toHaveProperty("pn");
+  });
+
+  it("starred topics come first, in every sort", () => {
+    expect(sortTopics([a, b, c], "updated").map((t) => t.id)).toEqual(["b", "a", "c"]);
+    expect(sortTopics([a, b, c], "name").map((t) => t.id)).toEqual(["b", "a", "c"]);
+  });
+
+  it("groups by label: most used first, a topic with two labels is in both, no label last", () => {
+    const g = groupByLabel([a, b, c]);
+    expect(g.map((x) => x.label)).toEqual(["ads", "q1", ""]);
+    expect(g[0].topics.map((t) => t.id)).toEqual(["a", "c"]);
+    expect(g[2].topics.map((t) => t.id)).toEqual(["b"]);
   });
 });
