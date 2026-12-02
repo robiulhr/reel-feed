@@ -1,0 +1,82 @@
+import { describe, expect, it } from "vitest";
+import { allLabels, applyTopicOp, matchesTopic, mergeTopics, normLabels, normTopic, sortTopics, type Topic } from "../../src/topicdata";
+
+const topic = (over: Partial<Topic> = {}): Topic =>
+  ({
+    id: "t1",
+    name: "Price war",
+    why: "",
+    st: "researching",
+    kw: [],
+    vids: [],
+    no: [],
+    notes: [],
+    links: [],
+    at: 1,
+    up: 1,
+    ...over,
+  }) as Topic;
+
+describe("labels on a topic", () => {
+  it("are cleaned: lower case, no #, no repeats, limited", () => {
+    expect(normLabels([" Ads ", "#ADS", "q1 plan", "", 5])).toEqual(["ads", "q1 plan"]);
+    expect(normLabels("nope")).toEqual([]);
+    expect(normLabels(Array.from({ length: 20 }, (_, i) => `l${i}`))).toHaveLength(8);
+  });
+
+  it("are kept with the topic, and a topic without any stays as it was", () => {
+    expect(normTopic({ id: "a", name: "A", lb: ["Ads"] })?.lb).toEqual(["ads"]);
+    expect(normTopic({ id: "a", name: "A" })).not.toHaveProperty("lb");
+  });
+
+  it("are set, left alone by a change that says nothing about them, and removed by an empty list", () => {
+    const topics = [topic()];
+    const set = { t: "topicSet" as const, id: "t1", name: "Price war", why: "", st: "researching" as const, kw: [] as string[] };
+    applyTopicOp(topics, { ...set, up: 10, lb: ["ads"] });
+    expect(topics[0].lb).toEqual(["ads"]);
+    applyTopicOp(topics, { ...set, up: 11, name: "Price wars" }); // an older app's change: no `lb`
+    expect(topics[0].lb).toEqual(["ads"]);
+    applyTopicOp(topics, { ...set, up: 5, lb: [] }); // older than what is here: ignored
+    expect(topics[0].lb).toEqual(["ads"]);
+    applyTopicOp(topics, { ...set, up: 12, lb: [] });
+    expect(topics[0]).not.toHaveProperty("lb");
+  });
+
+  it("come along when two copies are merged", () => {
+    const into = [topic({ up: 1 })];
+    mergeTopics(into, [topic({ up: 9, lb: ["ads"] })]);
+    expect(into[0].lb).toEqual(["ads"]);
+  });
+});
+
+describe("finding and ordering topics", () => {
+  const a = topic({ id: "a", name: "Nike deal", up: 5, lb: ["brands"], kw: ["jordan"], rm: { due: "2026-12-31", from: 14, every: 3 } });
+  const b = topic({ id: "b", name: "Price war", up: 9, lb: ["ads", "brands"], vids: [{ id: "v", at: 1, ti: "" }] });
+  const c = topic({
+    id: "c",
+    name: "Andromeda",
+    up: 7,
+    notes: [{ i: "n", x: "creative diversity", at: 1 }],
+    rm: { due: "2026-12-10", from: 14, every: 3 },
+  });
+
+  it("lists labels, most used first", () => {
+    expect(allLabels([a, b, c])).toEqual(["brands", "ads"]);
+  });
+
+  it("searches every typed word in the name, search words, labels and notes", () => {
+    expect(matchesTopic(a, "jordan")).toBe(true);
+    expect(matchesTopic(a, "nike jor")).toBe(true);
+    expect(matchesTopic(a, "nike price")).toBe(false);
+    expect(matchesTopic(c, "DIVERSITY")).toBe(true);
+    expect(matchesTopic(b, "", "ads")).toBe(true);
+    expect(matchesTopic(a, "", "ads")).toBe(false);
+  });
+
+  it("sorts by recent change, name, due date (no day last) and video count", () => {
+    expect(sortTopics([a, b, c], "updated").map((t) => t.id)).toEqual(["b", "c", "a"]);
+    expect(sortTopics([a, b, c], "name").map((t) => t.id)).toEqual(["c", "a", "b"]);
+    expect(sortTopics([a, b, c], "due").map((t) => t.id)).toEqual(["c", "a", "b"]);
+    expect(sortTopics([a, b, c], "videos").map((t) => t.id)[0]).toBe("b");
+  });
+});

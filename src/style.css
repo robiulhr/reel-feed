@@ -5370,3 +5370,35 @@ a.hl-ch:hover {
   gap: 4px;
   margin: 10px 0;
 }
+
+.topic-tools {
+  display: flex;
+  gap: 8px;
+  margin: 10px 0 6px;
+}
+.topic-search {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--line, #3a3a3a);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+.topic-sort {
+  padding: 8px;
+  border-radius: 10px;
+  border: 1px solid var(--line, #3a3a3a);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+.topic-labels {
+  margin-bottom: 6px;
+}
+.topic-card-labels {
+  font-size: 12px;
+  opacity: 0.75;
+  margin-top: 2px;
+}

@@ -12,13 +12,19 @@ import { matchInLibrary, openTopicSearch, suggestWords, textSimilarity } from ".
 import { daysUntil, describe, dayLabel, localDay, quickDays, whenText } from "./reminderdata";
 import { act, noteOf, state } from "./store";
 import {
+  allLabels,
   MAX_TOPIC_NOTE,
+  matchesTopic,
   newId,
   normKeywords,
+  normLabels,
   normReminder,
   type Reminder,
+  SORTS,
+  sortTopics,
   TOPIC_STATUSES,
   type Topic,
+  type TopicSort,
   type TopicStatus,
   topicById,
 } from "./topicdata";
@@ -54,9 +60,9 @@ function createTopic(name: string, kw: string[], first?: Short): string {
   if (first) pin(id, first);
   return id;
 }
-function edit(t: Topic, patch: Partial<Pick<Topic, "name" | "why" | "st" | "kw" | "rm">>) {
+function edit(t: Topic, patch: Partial<Pick<Topic, "name" | "why" | "st" | "kw" | "rm" | "lb">>) {
   const n = { ...t, ...patch };
-  act({ t: "topicSet", id: t.id, name: n.name, why: n.why, st: n.st, kw: n.kw, up: now(), rm: n.rm ?? null });
+  act({ t: "topicSet", id: t.id, name: n.name, why: n.why, st: n.st, kw: n.kw, up: now(), rm: n.rm ?? null, lb: n.lb ?? [] });
 }
 /** Changes a topic (used by the reminders card on Home: "✓ Made"). */
 export const editTopic = edit;
@@ -142,7 +148,7 @@ function videoRow(app: AppApi, s: Short | undefined, fallback: { id: string; ti:
 }
 
 // ---------- the page ----------
-const view = { open: "", status: "all" as TopicStatus | "all", more: 10 };
+const view = { open: "", status: "all" as TopicStatus | "all", more: 10, q: "", label: "", sort: "updated" as TopicSort };
 
 /** Opens the Menu's Topics page on this topic (used by Search). */
 export function showTopic(id: string) {
@@ -210,8 +216,57 @@ function renderList(body: HTMLElement, rerender: () => void, app: AppApi) {
   }
   body.append(chips);
 
+  // search, label and sort
+  const tools = el("div", "topic-tools");
+  const search = el("input", "topic-search") as HTMLInputElement;
+  search.type = "search";
+  search.placeholder = "Search topics…";
+  search.setAttribute("aria-label", "Search topics");
+  search.value = view.q;
+  search.oninput = () => {
+    view.q = search.value;
+    drawList();
+  };
+  const sort = el("select", "topic-sort") as HTMLSelectElement;
+  sort.setAttribute("aria-label", "Sort topics");
+  for (const [v, l] of SORTS) sort.append(new Option(l, v, false, v === view.sort));
+  sort.onchange = () => {
+    view.sort = sort.value as TopicSort;
+    drawList();
+  };
+  tools.append(search, sort);
+  body.append(tools);
+  const labels = allLabels(state.topics);
+  if (view.label && !labels.includes(view.label)) view.label = "";
+  if (labels.length) {
+    const lc = el("div", "chips topic-labels");
+    for (const l of ["", ...labels]) {
+      const b = btn(
+        l ? `#${l}` : "Any label",
+        () => {
+          view.label = l;
+          rerender();
+        },
+        view.label === l ? "on" : "",
+      );
+      b.setAttribute("aria-pressed", String(view.label === l));
+      lc.append(b);
+    }
+    body.append(lc);
+  }
+
   const list = el("div", "topic-list");
-  for (const t of state.topics.filter((x) => view.status === "all" || x.st === view.status)) {
+  body.append(list);
+  function drawList() {
+    list.replaceChildren();
+    const shown = sortTopics(
+      state.topics.filter((x) => (view.status === "all" || x.st === view.status) && matchesTopic(x, view.q, view.label)),
+      view.sort,
+    );
+    for (const t of shown) list.append(card(t));
+    if (!shown.length) list.append(el("p", "ch-note", "No topic matches."));
+  }
+  function card(t: Topic) {
     const card = el("button", "topic-card");
     card.type = "button";
     const top = el("div", "topic-card-top");
@@ -221,6 +276,7 @@ function renderList(body: HTMLElement, rerender: () => void, app: AppApi) {
     if (more) facts.push(`${more} more found`);
     if (t.rm && t.st !== "made") facts.push(`🔔 ${whenText(daysUntil(t.rm.due))}`);
     card.append(top, el("div", "ch-note", facts.join(" · ")));
+    if (t.lb?.length) card.append(el("div", "topic-card-labels", t.lb.map((l) => `#${l}`).join(" ")));
     if (t.why) card.append(el("div", "topic-card-why", t.why));
     card.append(el("div", "ch-note", `Updated ${ago(t.up)}`));
     card.onclick = () => {
@@ -228,10 +284,9 @@ function renderList(body: HTMLElement, rerender: () => void, app: AppApi) {
       view.more = 10;
       rerender();
     };
-    list.append(card);
+    return card;
   }
-  if (!list.children.length) list.append(el("p", "ch-note", "No topic with that status."));
-  body.append(list);
+  drawList();
 }
 
 function renderDetail(body: HTMLElement, rerender: () => void, app: AppApi, t: Topic) {
@@ -658,7 +713,9 @@ async function editDialog(t: Topic, rerender: () => void) {
   why.value = t.why;
   const kw = line("Search words, separated by commas", "Search words");
   kw.value = t.kw.join(", ");
-  box.append(name, why, kw);
+  const lb = line("Labels, separated by commas (like ads, q1)", "Labels");
+  lb.value = (t.lb ?? []).join(", ");
+  box.append(name, why, kw, lb);
   const ok = await confirmDialog({
     title: "Edit topic",
     extra: box,
@@ -669,7 +726,7 @@ async function editDialog(t: Topic, rerender: () => void) {
   });
   if (!ok) return;
   const n = name.value.trim() || t.name;
-  edit(t, { name: n, why: why.value.trim(), kw: normKeywords(kw.value.split(",")) });
+  edit(t, { name: n, why: why.value.trim(), kw: normKeywords(kw.value.split(",")), lb: normLabels(lb.value.split(",")) });
   rerender();
 }
 

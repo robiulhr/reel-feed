@@ -345,7 +345,7 @@ function read<T>(key: string, fallback: T): T {
 export const LOCAL_VERSION = 3;
 /** Choices for the "fewest views" filter (0 = any). */
 export const VIEW_MINS = [0, 1000, 10_000, 100_000, 1_000_000];
-export const FILE_VERSION = 9; // 3: channel lists. 4: added Facebook videos. 5: notes. 6: activity log. 7: topics. 8: playlists. 9: reminders on topics (older apps must not write the file and drop them)
+export const FILE_VERSION = 10; // 3: channel lists. 4: added Facebook videos. 5: notes. 6: activity log. 7: topics. 8: playlists. 9: reminders on topics. 10: labels on topics (older apps must not write the file and drop them)
 
 export function migrateLocal(raw: Partial<State> & Record<string, unknown>): State {
   const s = { ...defaults(), ...raw } as State;

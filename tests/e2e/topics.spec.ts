@@ -313,3 +313,68 @@ test.describe("topic reminders", () => {
     await expect(page.locator("#toast")).toContainText("Year in review: due in 2 days", { timeout: 10000 });
   });
 });
+
+test.describe("organising topics", () => {
+  async function withTopics(page: Page) {
+    await page.addInitScript(() => {
+      if (sessionStorage.getItem("seeded")) return;
+      sessionStorage.setItem("seeded", "1");
+      const mk = (id: string, name: string, up: number, extra: object = {}) => ({
+        id,
+        name,
+        why: "",
+        st: "researching",
+        kw: [],
+        vids: [],
+        no: [],
+        notes: [],
+        links: [],
+        at: up,
+        up,
+        ...extra,
+      });
+      const topics = [
+        mk("a", "Nike deal", 1700000100, { lb: ["brands"] }),
+        mk("b", "Price war", 1700000300, { lb: ["ads", "brands"] }),
+        mk("c", "Andromeda", 1700000200, { lb: ["ads"] }),
+      ];
+      localStorage.setItem("ecomgy-reel-feed.v1", JSON.stringify({ sv: 3, tipsSeen: true, topics }));
+    });
+  }
+  const names = (page: Page) => page.locator(".topic-card .topic-card-name").allInnerTexts();
+
+  test("search, filter by label and sort the topic list", async ({ app: page }) => {
+    await withTopics(page);
+    await closeTips(page);
+    await menuPage(page, "topics");
+    const body = page.locator("#panelBody");
+    await expect.poll(() => names(page)).toEqual(["Price war", "Andromeda", "Nike deal"]); // newest change first
+    await body.getByLabel("Search topics").fill("nike");
+    await expect.poll(() => names(page)).toEqual(["Nike deal"]);
+    await body.getByLabel("Search topics").fill("zzz");
+    await expect(body.getByText("No topic matches.")).toBeVisible();
+    await body.getByLabel("Search topics").fill("");
+    await body.getByRole("button", { name: "#ads", exact: true }).click();
+    await expect.poll(() => names(page)).toEqual(["Price war", "Andromeda"]);
+    await body.getByLabel("Sort topics").selectOption({ label: "Name A–Z" });
+    await expect.poll(() => names(page)).toEqual(["Andromeda", "Price war"]);
+    await body.getByRole("button", { name: "Any label" }).click();
+    await expect.poll(() => names(page)).toEqual(["Andromeda", "Nike deal", "Price war"]);
+  });
+
+  test("labels are added in Edit, show on the card and survive a reload", async ({ app: page }) => {
+    await closeTips(page);
+    await menuPage(page, "topics");
+    const body = page.locator("#panelBody");
+    await body.getByLabel("Name of a new topic").fill("Year in review");
+    await body.getByRole("button", { name: "＋ Start" }).click();
+    await body.getByRole("button", { name: /Edit/ }).first().click();
+    await page.locator(".dlg").getByLabel("Labels").fill("Ads, #Q1");
+    await page.locator(".dlg").getByRole("button", { name: "Save" }).click();
+    await body.getByRole("button", { name: "← All topics" }).click();
+    await expect(body.locator(".topic-card-labels")).toHaveText("#ads #q1");
+    await reload(page);
+    await menuPage(page, "topics");
+    await expect(body.getByRole("button", { name: "#q1", exact: true })).toBeVisible();
+  });
+});
