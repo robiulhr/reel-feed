@@ -558,8 +558,8 @@ chrome.runtime.onMessage.addListener((msg, sender) => {
 chrome.tabs.onActivated.addListener(() => void refresh());
 chrome.tabs.onUpdated.addListener((id, info) => {
   if (id === tabId && (info.status === "complete" || info.url)) void refresh();
-setInterval(() => void refresh(), 30000); // so the break countdown and today's numbers stay current
 });
+setInterval(() => void refresh(), 30000); // so the break countdown and today's numbers stay current (once, not per tab event)
 
 $("scrollBtn").onclick = () => void ask({ t: data?.running ? "stop" : "scroll" }).then(() => refresh());
 for (const id of ["search", "minViews", "sort", "show"])
