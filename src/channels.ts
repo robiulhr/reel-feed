@@ -131,6 +131,7 @@ const view = {
   cat: "all",
   status: "listed",
   sort: "name",
+  rev: false, // the sort the other way round (Z → A, fewest first, oldest first)
   src: "all" as "all" | "yt" | "fb",
   fbMode: "pages" as "pages" | "videos",
 };
@@ -586,6 +587,13 @@ function drawMode() {
   }
 }
 
+/** What the order button says: [the usual order, the reversed one] for each sort. */
+const DIR_TEXT: Record<string, [string, string]> = {
+  name: ["A → Z", "Z → A"],
+  latest: ["Newest first", "Oldest first"],
+};
+const dirText = (sort: string) => DIR_TEXT[sort] ?? ["Most first", "Fewest first"];
+
 function sortOptions(): [string, string][] {
   const base: [string, string][] = [["name", "Sort: Name"]];
   if (view.src === "yt")
@@ -672,11 +680,23 @@ function renderControls() {
       view.sort,
       (v) => {
         view.sort = v;
+        view.rev = false; // each sort starts in its usual order
+        renderControls();
         renderList();
       },
       "Sort",
     ),
   );
+  const dir = el("button", "ch-dir", dirText(view.sort)[view.rev ? 1 : 0]) as HTMLButtonElement;
+  dir.type = "button";
+  dir.setAttribute("aria-label", `Order: ${dir.textContent}. Tap to reverse`);
+  dir.onclick = () => {
+    view.rev = !view.rev;
+    sticky.clear();
+    renderControls();
+    renderList();
+  };
+  controlsEl.append(dir);
 }
 
 function renderHead() {
@@ -929,6 +949,7 @@ function renderList() {
         return a.e.name.localeCompare(b.e.name);
     }
   });
+  if (view.rev) rows.reverse();
 
   const pages = view.src === "yt" ? [] : facebookPages(q, hidden, status);
   listEl.append(el("p", "ch-note", `${rows.length + pages.length} shown`));
@@ -1075,6 +1096,7 @@ function facebookPages(q: string, hidden: Set<string>, status: string): PageRow[
         return a.name.localeCompare(b.name);
     }
   });
+  if (view.rev) out.reverse();
   return out;
 }
 

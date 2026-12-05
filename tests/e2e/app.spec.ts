@@ -207,6 +207,20 @@ test.describe("channels (with the fake sync server)", () => {
     expect(sync.channels.some((c) => c.handle === "@pricinglab")).toBe(true);
   });
 
+  test("the channel list's order can be reversed (A → Z, Z → A)", async ({ app: page }) => {
+    await closeTips(page);
+    await page.locator("#menuBtn").click();
+    await menuPage(page, "youtube");
+    const names = async () => (await page.locator(".ch-item .ch-title a").allTextContents()).map((t) => t.trim());
+    const usual = await names();
+    expect(usual.length).toBeGreaterThan(1);
+    await page.getByRole("button", { name: /^Order: A → Z/ }).click();
+    await expect(page.getByRole("button", { name: /^Order: Z → A/ })).toBeVisible();
+    expect(await names()).toEqual([...usual].reverse());
+    await page.getByLabel("Sort", { exact: true }).selectOption({ label: "Sort: Latest upload" }); // a new sort starts in its usual order
+    await expect(page.getByRole("button", { name: /^Order: Newest first/ })).toBeVisible();
+  });
+
   test("a channel in the list: open it in the app (Back returns), on YouTube, or add it to a list", async ({ app: page }) => {
     await closeTips(page);
     await page.locator("#menuBtn").click();

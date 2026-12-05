@@ -358,6 +358,11 @@ test.describe("organising topics", () => {
     await expect.poll(() => names(page)).toEqual(["Price war", "Andromeda"]);
     await body.getByLabel("Sort topics").selectOption({ label: "Name A–Z" });
     await expect.poll(() => names(page)).toEqual(["Andromeda", "Price war"]);
+    await body.getByRole("button", { name: /^Order: A → Z/ }).click(); // reverse it: Z → A
+    await expect.poll(() => names(page)).toEqual(["Price war", "Andromeda"]);
+    await expect(body.getByRole("button", { name: /^Order: Z → A/ })).toBeVisible();
+    await body.getByRole("button", { name: /^Order: Z → A/ }).click();
+    await expect.poll(() => names(page)).toEqual(["Andromeda", "Price war"]);
     await body.getByRole("button", { name: "Any label" }).click();
     await expect.poll(() => names(page)).toEqual(["Andromeda", "Nike deal", "Price war"]);
   });

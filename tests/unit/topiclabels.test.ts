@@ -80,6 +80,22 @@ describe("finding and ordering topics", () => {
     expect(sortTopics([a, b, c], "due").map((t) => t.id)).toEqual(["c", "a", "b"]);
     expect(sortTopics([a, b, c], "videos").map((t) => t.id)[0]).toBe("b");
   });
+
+  it("the order can be reversed: Z–A, oldest first, fewest first; no due day still last", () => {
+    expect(sortTopics([a, b, c], "updated", true).map((t) => t.id)).toEqual(["a", "c", "b"]);
+    expect(sortTopics([a, b, c], "name", true).map((t) => t.id)).toEqual(["b", "a", "c"]);
+    expect(
+      sortTopics([a, b, c], "videos", true)
+        .map((t) => t.id)
+        .at(-1),
+    ).toBe("b");
+    const due = sortTopics([a, b, c], "due", true).map((t) => t.id);
+    expect(due.at(-1)).toBe(
+      sortTopics([a, b, c], "due")
+        .map((t) => t.id)
+        .at(-1),
+    ); // the one with no day is last both ways
+  });
 });
 
 describe("starred topics and groups", () => {

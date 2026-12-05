@@ -26,14 +26,29 @@ export function matchesTopic(t: Topic, q: string, label = ""): boolean {
   return words.every((w) => hay.includes(w));
 }
 
+/** What the order button says: [the usual order, the reversed one] for each sort. */
+export const SORT_DIR: Record<TopicSort, [string, string]> = {
+  updated: ["Newest first", "Oldest first"],
+  name: ["A → Z", "Z → A"],
+  due: ["Soonest first", "Latest first"],
+  videos: ["Most first", "Fewest first"],
+};
+
 /** A sorted copy. "Due date": soonest first, the ones with no day last; ties keep the newest first. */
-export function sortTopics(list: Topic[], how: TopicSort): Topic[] {
+export function sortTopics(list: Topic[], how: TopicSort, rev = false): Topic[] {
   const out = [...list];
   const byUp = (a: Topic, b: Topic) => b.up - a.up;
   if (how === "name") out.sort((a, b) => a.name.localeCompare(b.name) || byUp(a, b));
   else if (how === "videos") out.sort((a, b) => b.vids.length - a.vids.length || byUp(a, b));
-  else if (how === "due") out.sort((a, b) => (a.rm?.due ?? "9999").localeCompare(b.rm?.due ?? "9999") || byUp(a, b));
-  else out.sort(byUp);
+  else if (how === "due") {
+    // reversed: the furthest day first, but topics with no day still come last
+    const day = (t: Topic) => t.rm?.due ?? "";
+    out.sort(
+      (a, b) => (!day(a) ? 1 : 0) - (!day(b) ? 1 : 0) || (rev ? day(b).localeCompare(day(a)) : day(a).localeCompare(day(b))) || byUp(a, b),
+    );
+    return out.sort((a, b) => Number(!!b.pn) - Number(!!a.pn));
+  } else out.sort(byUp);
+  if (rev) out.reverse();
   return out.sort((a, b) => Number(!!b.pn) - Number(!!a.pn)); // starred first (the sort is stable: the order above stays inside each group)
 }
 

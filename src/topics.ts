@@ -23,7 +23,7 @@ import {
   type TopicStatus,
   topicById,
 } from "./topicdata";
-import { allLabels, groupByLabel, matchesTopic, SORTS, sortTopics, type TopicSort } from "./topicfind";
+import { allLabels, groupByLabel, matchesTopic, SORT_DIR, SORTS, sortTopics, type TopicSort } from "./topicfind";
 import type { Short } from "./types";
 import { confirmDialog, toast } from "./ui";
 
@@ -151,6 +151,7 @@ const view = {
   q: "",
   label: "",
   sort: "updated" as TopicSort,
+  rev: false,
   group: false,
   select: false,
   picked: new Set<string>(),
@@ -238,9 +239,23 @@ function renderList(body: HTMLElement, rerender: () => void, app: AppApi) {
   for (const [v, l] of SORTS) sort.append(new Option(l, v, false, v === view.sort));
   sort.onchange = () => {
     view.sort = sort.value as TopicSort;
+    view.rev = false; // each sort starts in its usual order
+    drawDir();
     drawList();
   };
-  tools.append(search, sort);
+  const dir = el("button", "topic-dir") as HTMLButtonElement;
+  dir.type = "button";
+  const drawDir = () => {
+    dir.textContent = SORT_DIR[view.sort][view.rev ? 1 : 0];
+    dir.setAttribute("aria-label", `Order: ${dir.textContent}. Tap to reverse`);
+  };
+  dir.onclick = () => {
+    view.rev = !view.rev;
+    drawDir();
+    drawList();
+  };
+  drawDir();
+  tools.append(search, sort, dir);
   body.append(tools);
   const modes = el("div", "chips topic-modes");
   const groupBtn = btn(
@@ -294,6 +309,7 @@ function renderList(body: HTMLElement, rerender: () => void, app: AppApi) {
     const shown = sortTopics(
       state.topics.filter((x) => (view.status === "all" || x.st === view.status) && matchesTopic(x, view.q, view.label)),
       view.sort,
+      view.rev,
     );
     if (view.group) {
       for (const g of groupByLabel(shown)) {
