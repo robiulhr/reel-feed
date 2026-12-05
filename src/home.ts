@@ -120,6 +120,7 @@ export function lengthLabel(sec: number): string {
 const filtersKey = () =>
   [
     state.tab,
+    state.rev,
     state.win,
     state.minV,
     state.maxV,

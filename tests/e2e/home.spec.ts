@@ -195,4 +195,21 @@ test.describe("Home: search at the end of the tabs row (phones)", () => {
     await expect(page.locator("#page")).toBeVisible();
     await expect(page.locator("#pageBody").getByLabel("Search your videos, notes and topics")).toBeFocused();
   });
+
+  test("⇅ flips the Shorts row for Newest and for Most viewed (and back)", async ({ app: page }) => {
+    await closeTips(page);
+    await openHome(page);
+    const row = () => page.locator("#homeRow > *").evaluateAll((els) => els.slice(0, 6).map((e) => e.getAttribute("aria-label") || e.textContent || ""));
+    for (const tab of ["Newest", "Most viewed"]) {
+      await page.locator("#sortChip").click();
+      await page.locator("#sortMenu").getByRole("button", { name: tab }).click();
+      await expect(page.locator("#homeRev")).toBeVisible();
+      await expect.poll(async () => (await row()).length).toBeGreaterThan(1);
+      const usual = await row();
+      await page.locator("#homeRev").click();
+      await expect.poll(async () => (await row()).join("|")).not.toBe(usual.join("|")); // the row really changed
+      await page.locator("#homeRev").click(); // and back
+      await expect.poll(async () => (await row()).join("|")).toBe(usual.join("|"));
+    }
+  });
 });
