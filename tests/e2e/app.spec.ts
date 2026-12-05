@@ -572,6 +572,26 @@ test.describe("saved, undo and backups", () => {
   });
 });
 
+test.describe("Most viewed / Newest: the other way round", () => {
+  test("⇅ turns Most viewed round (fewest views first); every order starts the usual way", async ({ app: page }) => {
+    await closeTips(page);
+    await expect(page.locator("#revBtn")).toBeHidden(); // For You is not a plain order
+    await page.locator('#tabs [data-tab="top"]').click();
+    await expect(page.locator("#revBtn")).toBeVisible();
+    await expect(page.locator("#revBtn")).toHaveAttribute("aria-label", /^Order: Most views first/);
+    await page.waitForTimeout(500);
+    const biggest = (await player(page))?.vid;
+    await page.locator("#revBtn").click();
+    await expect(page.locator("#revBtn")).toHaveAttribute("aria-label", /^Order: Fewest views first/);
+    await expect(page.locator("#firstBtn")).toBeHidden(); // no "carry on" in the reversed order
+    await expect.poll(async () => (await player(page))?.vid).not.toBe(biggest);
+    await page.locator('#tabs [data-tab="newest"]').click();
+    await expect(page.locator("#revBtn")).toHaveAttribute("aria-label", /^Order: Newest first/);
+    await page.locator('#tabs [data-tab="foryou"]').click();
+    await expect(page.locator("#revBtn")).toBeHidden();
+  });
+});
+
 test.describe("Most viewed: carrying on from where you got to", () => {
   test("after a reload it continues from your place (not #1) and Start over goes back to the top", async ({ app: page }) => {
     await closeTips(page);

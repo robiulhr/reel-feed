@@ -31,6 +31,8 @@ export const els = {
   sortMenu: $("sortMenu"),
   refreshBtn: $<HTMLButtonElement>("refreshBtn"),
   firstBtn: $<HTMLButtonElement>("firstBtn"),
+  revBtn: $<HTMLButtonElement>("revBtn"),
+  homeRev: $<HTMLButtonElement>("homeRev"),
   homeFirst: $<HTMLButtonElement>("homeFirst"),
   menuBtn: $<HTMLButtonElement>("menuBtn"),
   muteBtn: $<HTMLButtonElement>("muteBtn"),

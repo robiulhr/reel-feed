@@ -14,6 +14,30 @@ beforeEach(() => {
   st = migrateLocal({ ...emptyShared(), tipsSeen: true, dataSaver: "off", autoFull: false });
 });
 
+describe("Most viewed and Newest the other way round", () => {
+  it("rev turns Most viewed into fewest views first, and Newest into oldest first", () => {
+    const views = (rev: boolean) => buildQueue(ds, { ...st, tab: "top", rev }, opts(), 20).items.map((s) => s.v);
+    const down = views(false);
+    expect(down).toEqual([...down].sort((a, b) => b - a));
+    expect(views(true)).toEqual(
+      [...down].reverse().length
+        ? views(true)
+            .slice()
+            .sort((a, b) => a - b)
+        : [],
+    );
+    expect(views(true)[0]).toBeLessThanOrEqual(views(true).at(-1)!);
+    const dates = (rev: boolean) => buildQueue(ds, { ...st, tab: "newest", rev }, opts(), 20).items.map((s) => s.p);
+    expect(dates(true)[0]).toBeLessThanOrEqual(dates(true).at(-1)!);
+    expect(dates(false)[0]).toBeGreaterThanOrEqual(dates(false).at(-1)!);
+  });
+  it("a saved setting is cleaned: rev is only true when it was true", () => {
+    expect(migrateLocal({}).rev).toBe(false);
+    expect(migrateLocal({ rev: "yes" } as never).rev).toBe(false);
+    expect(migrateLocal({ rev: true } as never).rev).toBe(true);
+  });
+});
+
 describe("ranking (buildQueue)", () => {
   it("returns the requested number of Shorts", () => {
     const { items } = buildQueue(ds, st, opts(), 10);

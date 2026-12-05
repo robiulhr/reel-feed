@@ -210,6 +210,7 @@ export interface DevicePrefs {
   muted: boolean;
   tab: Tab;
   win: Win;
+  rev: boolean; // Most viewed / Newest the other way round (fewest views first, oldest first)
   minV: number; // fewest views a Short must have (0 = any)
   maxV: number; // most views a Short may have (0 = no limit), so a range like 50K–100K can be picked
   cats: CatId[]; // categories picked in the top bar (none = All)
@@ -309,6 +310,7 @@ const defaults = (): State => ({
   muted: true,
   tab: "foryou",
   win: "all",
+  rev: false,
   minV: 0,
   maxV: 0,
   cats: [],
@@ -402,6 +404,7 @@ export function migrateLocal(raw: Partial<State> & Record<string, unknown>): Sta
     s.maxV = 0;
   }
   s.maxV = s.maxV ?? 0;
+  s.rev = s.rev === true;
   if (!["all", "365", "90", "30", "7", "1"].includes(s.win)) s.win = "all";
   s.sv = LOCAL_VERSION;
   return s;

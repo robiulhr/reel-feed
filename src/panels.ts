@@ -15,6 +15,7 @@ import { renderHistory } from "./history";
 import { renderSorting } from "./sorting";
 import { clickable, modal } from "./a11y";
 import { ago, btn, el, nowSec } from "./dom";
+import { resumable } from "./resume";
 import { els, thumb } from "./view";
 import { playback, pool } from "./player";
 import {
@@ -669,7 +670,18 @@ export function renderControls() {
   const cur = els.tabs.querySelector<HTMLButtonElement>(`button[data-tab="${state.tab}"]`);
   els.sortLabel.textContent = cur?.textContent ?? "For You"; // phones show the order as one chip
   // Most viewed / Breakouts carry on from where you got to: the button to go back to #1 is there only on those two
-  els.firstBtn.hidden = els.homeFirst.hidden = !(state.tab === "top" || state.tab === "popular");
+  els.firstBtn.hidden = els.homeFirst.hidden = !resumable(state);
+  // Most viewed and Newest can be turned round (fewest views first, oldest first)
+  const flippable = state.tab === "top" || state.tab === "newest";
+  const how = state.tab === "top" ? (state.rev ? "Fewest views first" : "Most views first") : state.rev ? "Oldest first" : "Newest first";
+  for (const b of [els.revBtn, els.homeRev]) {
+    b.hidden = !flippable;
+    b.classList.toggle("on", state.rev);
+    b.setAttribute("aria-pressed", String(state.rev));
+    b.setAttribute("aria-label", `Order: ${how}. Tap to reverse`);
+    b.title = `${how}. Tap to reverse`;
+  }
+  els.homeRev.textContent = `⇅ ${how}`;
   renderFilterBar();
 }
 
@@ -677,6 +689,12 @@ function bindTopBar() {
   bindFilterBar();
   els.tabs.setAttribute("aria-label", "Feed");
   els.firstBtn.onclick = els.homeFirst.onclick = () => backToFirst();
+  els.revBtn.onclick = els.homeRev.onclick = () => {
+    state.rev = !state.rev;
+    persist();
+    renderControls();
+    resetFeed();
+  };
   const pickTab = (tab: Tab | undefined) => {
     if (!tab) return;
     if (tab === state.tab) {
@@ -685,6 +703,7 @@ function bindTopBar() {
       return;
     }
     state.tab = tab;
+    state.rev = false; // each order starts the usual way round
     persist();
     renderControls();
     resetFeed();

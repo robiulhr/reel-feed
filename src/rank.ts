@@ -144,8 +144,11 @@ export function buildQueue(
   };
 
   let scored = pool.map((s) => ({ s, k: score(s) })).sort((a, b) => b.k - a.k);
+  // Most viewed / Newest the other way round (fewest views first, oldest first): a plain order, so it just flips
+  const flipped = st.rev && (st.tab === "top" || st.tab === "newest");
+  if (flipped) scored.reverse();
   // carrying on from where you got to (Most viewed / Breakouts): everything up to that Short is left out
-  if (opts.after && (st.tab === "top" || breakouts)) {
+  if (opts.after && !flipped && (st.tab === "top" || breakouts)) {
     const at = opts.after;
     const i = scored.findIndex((x) => x.s.id === at.id);
     scored = i >= 0 ? scored.slice(i + 1) : scored.filter((x) => x.k < at.k);

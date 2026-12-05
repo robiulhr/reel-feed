@@ -147,7 +147,8 @@ function pick(ds: Dataset, n: number, carryOn = false): Short[] {
   if (state.tab === "top" || state.tab === "newest") {
     const passes = feedFilter(ds, state);
     const key = state.tab === "top" ? (s: Short) => s.v : (s: Short) => s.p;
-    let all = ds.videos.filter(passes).sort((a, b) => key(b) - key(a));
+    const flip = state.rev ? -1 : 1; // fewest views first / oldest first
+    let all = ds.videos.filter(passes).sort((a, b) => flip * (key(b) - key(a)));
     if (after) {
       const i = all.findIndex((s) => s.id === after.id);
       all = i >= 0 ? all.slice(i + 1) : all.filter((s) => key(s) < after.k);
