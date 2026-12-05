@@ -153,6 +153,8 @@ test.describe("popups pause the video", () => {
   test("a Short you paused yourself stays paused after a popup", async ({ app: page }) => {
     await closeTips(page);
     await expect.poll(async () => (await player(page))?.state).toBe(1);
+    // Space on a focused button presses that button, so make sure no button holds focus (on slow machines one did)
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
     await page.keyboard.press(" "); // pause it yourself
     await expect.poll(async () => (await player(page))?.state).not.toBe(1);
     await page.locator("#moreBtn").click();
