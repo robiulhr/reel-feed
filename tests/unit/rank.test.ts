@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
+import { sortShorts } from "../../src/explore";
 import { buildQueue, whyOf, placeOf } from "../../src/rank";
 import { emptyShared, migrateLocal, type State } from "../../src/store";
 import { makeDataset, NOW } from "../fixtures/data";
@@ -135,5 +136,22 @@ describe("ranking (buildQueue)", () => {
     const per = new Map<number, number>();
     for (const s of items) per.set(s.ch, (per.get(s.ch) ?? 0) + 1);
     for (const c of per.values()) expect(c).toBeLessThanOrEqual(3);
+  });
+});
+
+describe("channel page order", () => {
+  it("sortShorts can be reversed (oldest first, fewest views first)", () => {
+    const ds = makeDataset();
+    const items = ds.videos.slice(0, 6);
+    expect(sortShorts(items, "newest", true).list.map((s) => s.id)).toEqual(
+      sortShorts(items, "newest")
+        .list.map((s) => s.id)
+        .reverse(),
+    );
+    expect(sortShorts(items, "popular", true).list.map((s) => s.v)).toEqual(
+      sortShorts(items, "popular")
+        .list.map((s) => s.v)
+        .reverse(),
+    );
   });
 });

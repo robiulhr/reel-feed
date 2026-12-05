@@ -53,6 +53,7 @@ interface PreviewResponse {
 
 const previews = new Map<string, PreviewResponse>(); // this session
 let sortPref: Sort = "newest";
+let revPref = false; // the sort the other way round (oldest first, fewest views first…)
 /** Category + time range picked on the channel page (reset when you open another channel). */
 const pageFilter = { handle: "", cat: "" as CatId | "", days: 0 };
 /** Categories picked for a channel you're about to add. */
@@ -75,13 +76,14 @@ function median(nums: number[]) {
 }
 
 /** Sorted copy + "×N" factor for hidden gems (views vs the channel's typical Short). */
-export function sortShorts(items: Short[], sort: Sort) {
+export function sortShorts(items: Short[], sort: Sort, rev = false) {
   const med = Math.max(1, median(items.map((s) => s.v)));
   const ratio = (s: Short) => s.v / med;
   const list = [...items];
   if (sort === "newest") list.sort((a, b) => b.p - a.p);
   else if (sort === "popular") list.sort((a, b) => b.v - a.v);
   else list.sort((a, b) => ratio(b) - ratio(a) || b.v - a.v);
+  if (rev) list.reverse();
   return { list, ratio };
 }
 
@@ -561,13 +563,29 @@ export function openChannel(app: AppApi, target: { chIndex?: number; info?: Exte
           label,
           () => {
             sortPref = k;
+            revPref = false; // each tab starts in its usual order
             reopen(k);
           },
           `cp-tab${k === sort ? " on" : ""}`,
         );
         tabs.append(b);
       }
-      const { list, ratio } = sortShorts(shown, sort);
+      const dirs: Record<Sort, [string, string]> = {
+        newest: ["Newest first", "Oldest first"],
+        popular: ["Most views first", "Fewest views first"],
+        gems: ["Biggest breakout first", "Smallest first"],
+      };
+      const dir = btn(
+        `⇅ ${dirs[sort][revPref ? 1 : 0]}`,
+        () => {
+          revPref = !revPref;
+          reopen(sort);
+        },
+        "cp-tab cp-dir",
+      );
+      dir.setAttribute("aria-label", `Order: ${dirs[sort][revPref ? 1 : 0]}. Tap to reverse`);
+      tabs.append(dir);
+      const { list, ratio } = sortShorts(shown, sort, revPref);
       const what = [labels.find(([k]) => k === sort)![1], pageFilter.cat ? catLabel(pageFilter.cat) : ""].filter(Boolean).join(" · ");
       const play = (i: number) => app.playList(`${info.name} · ${what}`, list, i, () => reopen(sort));
       tabs.append(btn("▶ Play all", () => play(0), "btn sm primary cp-playall"));

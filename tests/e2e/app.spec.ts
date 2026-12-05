@@ -221,6 +221,23 @@ test.describe("channels (with the fake sync server)", () => {
     await expect(page.getByRole("button", { name: /^Order: Newest first/ })).toBeVisible();
   });
 
+  test("a channel page's videos can be shown the other way round (oldest first, fewest views first)", async ({ app: page }) => {
+    await closeTips(page);
+    await page.locator("#menuBtn").click();
+    await menuPage(page, "youtube");
+    await page.locator(".ch-item").first().locator(".ch-title a").click();
+    await expect(page).toHaveURL(/\/channel\//);
+    const grid = () => page.locator(".sgrid > *").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label") || e.textContent || ""));
+    await expect(page.getByRole("button", { name: /^Order: Newest first/ })).toBeVisible();
+    const usual = await grid();
+    expect(usual.length).toBeGreaterThan(1);
+    await page.getByRole("button", { name: /^Order: Newest first/ }).click();
+    await expect(page.getByRole("button", { name: /^Order: Oldest first/ })).toBeVisible();
+    expect(await grid()).toEqual([...usual].reverse());
+    await page.locator(".cp-tab", { hasText: "Most viewed" }).click(); // another tab starts in its usual order
+    await expect(page.getByRole("button", { name: /^Order: Most views first/ })).toBeVisible();
+  });
+
   test("a channel in the list: open it in the app (Back returns), on YouTube, or add it to a list", async ({ app: page }) => {
     await closeTips(page);
     await page.locator("#menuBtn").click();
