@@ -14,7 +14,7 @@ export interface Resume {
 
 /** One entry per order + filters. */
 export const resumeKey = (st: State) =>
-  [st.tab, st.win, st.minV, st.lang, st.cats.join(","), st.list, st.src === "all" ? "" : st.src].join("|");
+  [st.tab, st.win, st.minV, st.maxV, st.lang, st.cats.join(","), st.list, st.src === "all" ? "" : st.src].join("|");
 export const resumable = (st: State) => st.tab === "top" || st.tab === "popular";
 
 function load(): Record<string, Resume> {

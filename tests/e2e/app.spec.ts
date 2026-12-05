@@ -346,8 +346,17 @@ test.describe("categories", () => {
     // the new choices are there
     for (const t of ["1 year", "3 months", "30 days", "7 days", "Today"])
       await expect(sheet.getByRole("button", { name: t, exact: true })).toBeVisible();
-    for (const v of ["Any views", "1K+", "10K+", "100K+", "1M+"])
+    for (const v of ["Any views", "1K+", "10K+", "50K+", "100K+", "250K+", "500K+", "1M+", "5M+"])
       await expect(sheet.getByRole("button", { name: v, exact: true })).toBeVisible();
+    // ranges too: two numbers, e.g. 50K–100K
+    for (const v of ["1K–10K", "10K–50K", "50K–100K", "100K–250K", "250K–500K", "500K–1M", "1M–5M"])
+      await expect(sheet.getByRole("button", { name: v, exact: true })).toBeVisible();
+    await sheet.getByRole("button", { name: "10K–50K", exact: true }).click();
+    await expect(sheet.getByRole("button", { name: "10K–50K", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await expect(sheet.getByRole("button", { name: "10K+", exact: true })).toHaveAttribute("aria-pressed", "false");
+    const inRange = await shown();
+    await sheet.getByRole("button", { name: "Any views", exact: true }).click();
+    expect(await shown()).toBeGreaterThan(inRange); // a range leaves out the videos above its top
 
     await sheet.getByRole("button", { name: /^Sales & Customers,/ }).click();
     const topicOnly = await shown();

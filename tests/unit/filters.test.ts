@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { feedFilter } from "../../src/rank";
-import { migrateLocal, VIEW_MINS } from "../../src/store";
+import { migrateLocal, VIEW_BANDS, VIEW_MINS } from "../../src/store";
 import { makeDataset, NOW } from "../fixtures/data";
 
 const DAY = 86400;
@@ -27,6 +27,16 @@ describe("views and time filters", () => {
     expect(four(ds, ids, { minV: 100_000 }).sort()).toEqual(["fresh", "oldHuge"]);
     expect(four(ds, ids, { minV: 10_000 }).sort()).toEqual(["fresh", "mid", "oldHuge"]);
     expect(four(ds, ids, { minV: 0 }).sort()).toEqual(["fresh", "mid", "oldHuge", "oldSmall"]);
+  });
+
+  it("a views range keeps Shorts between the two numbers (the top is not included)", () => {
+    const { ds, ids } = library();
+    expect(four(ds, ids, { minV: 10_000, maxV: 50_000 })).toEqual(["mid"]);
+    expect(four(ds, ids, { minV: 250_000, maxV: 500_000 })).toEqual([]); // 500,000 itself falls in the next range
+    expect(four(ds, ids, { minV: 500_000, maxV: 1_000_000 })).toEqual(["fresh"]);
+    expect(four(ds, ids, { minV: 1_000_000, maxV: 5_000_000 })).toEqual([]);
+    expect(four(ds, ids, { minV: 1000, maxV: 10_000 })).toEqual([]);
+    expect(four(ds, ids, { minV: 0, maxV: 0 }).length).toBe(4);
   });
 
   it("time ranges include 3 months and 1 year", () => {
@@ -62,5 +72,11 @@ describe("views and time filters", () => {
     expect(migrateLocal({ minV: 100_000, win: "90" } as never)).toMatchObject({ minV: 100_000, win: "90" });
     expect(migrateLocal({ win: "forever" } as never).win).toBe("all");
     expect(VIEW_MINS[0]).toBe(0);
+    expect(migrateLocal({}).maxV).toBe(0);
+    expect(migrateLocal({ minV: 50_000, maxV: 100_000 } as never)).toMatchObject({ minV: 50_000, maxV: 100_000 });
+    expect(migrateLocal({ minV: 50_000, maxV: 99_999 } as never)).toMatchObject({ minV: 0, maxV: 0 }); // not one of the ranges
+    expect(migrateLocal({ minV: 100_000 } as never)).toMatchObject({ minV: 100_000, maxV: 0 }); // an older saved "100K+" still works
+    expect(VIEW_BANDS.every(([a, b]) => !b || b > a)).toBe(true);
+    expect(new Set(VIEW_BANDS.map((x) => x.join())).size).toBe(VIEW_BANDS.length);
   });
 });

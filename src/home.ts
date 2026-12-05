@@ -122,6 +122,7 @@ const filtersKey = () =>
     state.tab,
     state.win,
     state.minV,
+    state.maxV,
     state.lang,
     state.cats.join(),
     state.list,

@@ -211,6 +211,7 @@ export interface DevicePrefs {
   tab: Tab;
   win: Win;
   minV: number; // fewest views a Short must have (0 = any)
+  maxV: number; // most views a Short may have (0 = no limit), so a range like 50K–100K can be picked
   cats: CatId[]; // categories picked in the top bar (none = All)
   list: string; // a channel list's feed (its id), "" = all channels
   lang: Lang | "all"; // language filter
@@ -309,6 +310,7 @@ const defaults = (): State => ({
   tab: "foryou",
   win: "all",
   minV: 0,
+  maxV: 0,
   cats: [],
   list: "",
   lang: "all",
@@ -343,8 +345,26 @@ function read<T>(key: string, fallback: T): T {
  *   LOCAL_VERSION — this device (localStorage).  FILE_VERSION — the synced user-state.json.
  */
 export const LOCAL_VERSION = 3;
-/** Choices for the "fewest views" filter (0 = any). */
-export const VIEW_MINS = [0, 1000, 10_000, 100_000, 1_000_000];
+/** Choices for the views filter as [fewest, most] (0 = no limit): "at least" steps first, then ranges. */
+export const VIEW_BANDS: [number, number][] = [
+  [0, 0],
+  [1000, 0],
+  [10_000, 0],
+  [50_000, 0],
+  [100_000, 0],
+  [250_000, 0],
+  [500_000, 0],
+  [1_000_000, 0],
+  [5_000_000, 0],
+  [1000, 10_000],
+  [10_000, 50_000],
+  [50_000, 100_000],
+  [100_000, 250_000],
+  [250_000, 500_000],
+  [500_000, 1_000_000],
+  [1_000_000, 5_000_000],
+];
+export const VIEW_MINS = [...new Set(VIEW_BANDS.map(([a]) => a))];
 export const FILE_VERSION = 11; // 3: channel lists. 4: added Facebook videos. 5: notes. 6: activity log. 7: topics. 8: playlists. 9: reminders on topics. 10: labels on topics. 11: starred topics (older apps must not write the file and drop them)
 
 export function migrateLocal(raw: Partial<State> & Record<string, unknown>): State {
@@ -377,7 +397,11 @@ export function migrateLocal(raw: Partial<State> & Record<string, unknown>): Sta
   if (typeof s.list !== "string" || (s.list && !s.lists.some((l) => l.id === s.list))) s.list = "";
   if (!["all", "bn", "en", "hi"].includes(s.lang)) s.lang = "all";
   if (!["all", "yt", "fb"].includes(s.src)) s.src = "all";
-  if (!VIEW_MINS.includes(s.minV)) s.minV = 0;
+  if (!VIEW_BANDS.some(([a, b]) => a === s.minV && b === (s.maxV ?? 0))) {
+    s.minV = 0;
+    s.maxV = 0;
+  }
+  s.maxV = s.maxV ?? 0;
   if (!["all", "365", "90", "30", "7", "1"].includes(s.win)) s.win = "all";
   s.sv = LOCAL_VERSION;
   return s;
