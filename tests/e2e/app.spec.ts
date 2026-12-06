@@ -238,6 +238,31 @@ test.describe("channels (with the fake sync server)", () => {
     await expect(page.getByRole("button", { name: /^Order: Most views first/ })).toBeVisible();
   });
 
+  test("a channel page has a search box: it narrows the videos as you type, without losing your place", async ({ app: page }) => {
+    await closeTips(page);
+    await page.locator("#menuBtn").click();
+    await menuPage(page, "youtube");
+    await page.locator(".ch-item").first().locator(".ch-title a").click();
+    await expect(page).toHaveURL(/\/channel\//);
+    const grid = () => page.locator(".sgrid .scard-cap").allTextContents();
+    const all = await grid();
+    expect(all.length).toBeGreaterThan(1);
+    const word = (all[0].toLowerCase().match(/\p{L}{4,}/u) ?? [""])[0];
+    expect(word).not.toBe("");
+    const box = page.getByLabel("Search this channel's videos");
+    await box.pressSequentially(word, { delay: 30 }); // typed key by key: the box keeps focus
+    await expect(box).toBeFocused();
+    await expect(box).toHaveValue(word);
+    await expect.poll(grid).toEqual((await grid()).filter((t) => t.toLowerCase().includes(word)));
+    const some = await grid();
+    expect(some.length).toBeGreaterThan(0);
+    expect(some.length).toBeLessThan(all.length);
+    await box.fill("zzzqqq");
+    await expect(page.getByText("No Shorts match these filters.")).toBeVisible();
+    await box.fill("");
+    await expect.poll(grid).toEqual(all);
+  });
+
   test("a channel in the list: open it in the app (Back returns), on YouTube, or add it to a list", async ({ app: page }) => {
     await closeTips(page);
     await page.locator("#menuBtn").click();

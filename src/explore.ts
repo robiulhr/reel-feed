@@ -55,7 +55,31 @@ const previews = new Map<string, PreviewResponse>(); // this session
 let sortPref: Sort = "newest";
 let revPref = false; // the sort the other way round (oldest first, fewest views first…)
 /** Category + time range picked on the channel page (reset when you open another channel). */
-const pageFilter = { handle: "", cat: "" as CatId | "", days: 0 };
+const pageFilter = { handle: "", cat: "" as CatId | "", days: 0, q: "" };
+/** Does the title have every word you typed (in any script, anywhere in a word)? */
+export const titleHas = (title: string, q: string) => {
+  const low = title.toLowerCase();
+  return q
+    .toLowerCase()
+    .split(/[^\p{L}\p{M}\p{N}]+/u)
+    .filter(Boolean)
+    .every((w) => low.includes(w));
+};
+/** The "search this channel" box. `change` runs on every key (the page is not redrawn, so typing keeps its place). */
+function searchBox(change: () => void) {
+  const input = el("input", "ch-search cp-search") as HTMLInputElement;
+  input.type = "search";
+  input.placeholder = "Search this channel's videos";
+  input.autocomplete = "off";
+  input.value = pageFilter.q;
+  input.setAttribute("aria-label", "Search this channel's videos");
+  input.dataset.ownEnter = "1";
+  input.oninput = () => {
+    pageFilter.q = input.value;
+    change();
+  };
+  return input;
+}
 /** Categories picked for a channel you're about to add. */
 const addPick = new Map<string, CatId[]>();
 const PERIODS: [number, string][] = [
@@ -279,13 +303,23 @@ function drawVideos(app: AppApi, body: HTMLElement, info: ExternalChannelInfo) {
       box.replaceChildren(el("p", "ch-note", "No long videos from this channel in your library yet."));
       return;
     }
-    const cards = longCards(app, vids, (s) => {
-      app.closePage();
-      src.open(s, vids);
-    });
     const list = el("div", "cp-videos-l");
-    list.append(...cards);
-    box.replaceChildren(el("p", "ch-note", `${vids.length} long video${vids.length === 1 ? "" : "s"}`), list);
+    const note = el("p", "ch-note");
+    const draw = () => {
+      const shown = pageFilter.q.trim() ? vids.filter((v) => titleHas(v.t, pageFilter.q)) : vids;
+      note.textContent =
+        shown.length === vids.length
+          ? `${vids.length} long video${vids.length === 1 ? "" : "s"}`
+          : `${shown.length} of ${vids.length} long videos`;
+      list.replaceChildren(
+        ...longCards(app, shown, (s) => {
+          app.closePage();
+          src.open(s, shown);
+        }),
+      );
+    };
+    draw();
+    box.replaceChildren(searchBox(draw), note, list);
   });
 }
 
@@ -453,6 +487,7 @@ export function openChannel(app: AppApi, target: { chIndex?: number; info?: Exte
         kinds.append(b);
       }
       body.append(kinds);
+      if (pageFilter.handle !== info.handle) Object.assign(pageFilter, { handle: info.handle, cat: "", days: 0, q: "" });
       if (kind.k === "videos") return drawVideos(app, body, info);
 
       // ---- Shorts
@@ -507,7 +542,7 @@ export function openChannel(app: AppApi, target: { chIndex?: number; info?: Exte
       }
 
       // ---- filters: category (only ones this channel has) + time range
-      if (pageFilter.handle !== info.handle) Object.assign(pageFilter, { handle: info.handle, cat: "", days: 0 });
+      if (pageFilter.handle !== info.handle) Object.assign(pageFilter, { handle: info.handle, cat: "", days: 0, q: "" });
       const counts = new Map<CatId, number>();
       for (const s of items) for (const c of videoCats(s, state)) counts.set(c, (counts.get(c) ?? 0) + 1);
       const catsHere = [...counts].filter(([, n]) => n >= 2).sort((a, b) => b[1] - a[1]);
@@ -545,62 +580,75 @@ export function openChannel(app: AppApi, target: { chIndex?: number; info?: Exte
       };
       filters.append(period);
       if (chipRow) filters.append(chipRow);
-      body.append(filters);
+      const results = el("div");
+      body.append(
+        searchBox(() => drawResults()),
+        filters,
+        results,
+      );
       const now = Date.now() / 1000;
-      const shown = items.filter(
-        (s) =>
-          (!pageFilter.cat || videoCats(s, state).includes(pageFilter.cat)) && (!pageFilter.days || now - s.p <= pageFilter.days * 86400),
-      );
-
-      const tabs = el("div", "cp-tabs");
-      const labels: [Sort, string][] = [
-        ["newest", "Newest"],
-        ["popular", "Most viewed"],
-        ["gems", "Breakouts"],
-      ];
-      for (const [k, label] of labels) {
-        const b = btn(
-          label,
-          () => {
-            sortPref = k;
-            revPref = false; // each tab starts in its usual order
-            reopen(k);
-          },
-          `cp-tab${k === sort ? " on" : ""}`,
+      const drawResults = () => {
+        results.replaceChildren();
+        const shown = items.filter(
+          (s) =>
+            (!pageFilter.cat || videoCats(s, state).includes(pageFilter.cat)) &&
+            (!pageFilter.days || now - s.p <= pageFilter.days * 86400) &&
+            (!pageFilter.q.trim() || titleHas(s.t, pageFilter.q)),
         );
-        tabs.append(b);
-      }
-      const dirs: Record<Sort, [string, string]> = {
-        newest: ["Newest first", "Oldest first"],
-        popular: ["Most views first", "Fewest views first"],
-        gems: ["Biggest breakout first", "Smallest first"],
+
+        const tabs = el("div", "cp-tabs");
+        const labels: [Sort, string][] = [
+          ["newest", "Newest"],
+          ["popular", "Most viewed"],
+          ["gems", "Breakouts"],
+        ];
+        for (const [k, label] of labels) {
+          const b = btn(
+            label,
+            () => {
+              sortPref = k;
+              revPref = false; // each tab starts in its usual order
+              reopen(k);
+            },
+            `cp-tab${k === sort ? " on" : ""}`,
+          );
+          tabs.append(b);
+        }
+        const dirs: Record<Sort, [string, string]> = {
+          newest: ["Newest first", "Oldest first"],
+          popular: ["Most views first", "Fewest views first"],
+          gems: ["Biggest breakout first", "Smallest first"],
+        };
+        const dir = btn(
+          `⇅ ${dirs[sort][revPref ? 1 : 0]}`,
+          () => {
+            revPref = !revPref;
+            reopen(sort);
+          },
+          "cp-tab cp-dir",
+        );
+        dir.setAttribute("aria-label", `Order: ${dirs[sort][revPref ? 1 : 0]}. Tap to reverse`);
+        tabs.append(dir);
+        const { list, ratio } = sortShorts(shown, sort, revPref);
+        const what = [labels.find(([k]) => k === sort)![1], pageFilter.cat ? catLabel(pageFilter.cat) : ""].filter(Boolean).join(" · ");
+        const play = (i: number) => app.playList(`${info.name} · ${what}`, list, i, () => reopen(sort));
+        tabs.append(btn("▶ Play all", () => play(0), "btn sm primary cp-playall"));
+        results.append(tabs);
+        if (pageFilter.q.trim())
+          results.append(el("p", "ch-note", `${list.length} of ${items.length} Shorts match “${pageFilter.q.trim()}”`));
+        if (sort === "gems")
+          results.append(el("p", "ch-note", "Shorts that got far more views than this channel's typical Short (×N = times its usual)."));
+        if (!list.length) {
+          results.append(el("p", "ch-note", "No Shorts match these filters."));
+          return;
+        }
+        if (preview && !inLibrary)
+          results.append(el("p", "ch-note", `Loaded ${app.ago(preview.fetchedAt)} · newest ${preview.shorts.length} Shorts`));
+        const gridOpts = { badge: sort === "gems" ? (s: Short) => `×${ratio(s).toFixed(1)}` : undefined };
+        // a channel in your library: its videos can be picked and edited together
+        results.append(inLibrary ? selectableGrid(app, list, play, gridOpts, () => reopen(sort)) : shortGrid(app, list, play, gridOpts));
       };
-      const dir = btn(
-        `⇅ ${dirs[sort][revPref ? 1 : 0]}`,
-        () => {
-          revPref = !revPref;
-          reopen(sort);
-        },
-        "cp-tab cp-dir",
-      );
-      dir.setAttribute("aria-label", `Order: ${dirs[sort][revPref ? 1 : 0]}. Tap to reverse`);
-      tabs.append(dir);
-      const { list, ratio } = sortShorts(shown, sort, revPref);
-      const what = [labels.find(([k]) => k === sort)![1], pageFilter.cat ? catLabel(pageFilter.cat) : ""].filter(Boolean).join(" · ");
-      const play = (i: number) => app.playList(`${info.name} · ${what}`, list, i, () => reopen(sort));
-      tabs.append(btn("▶ Play all", () => play(0), "btn sm primary cp-playall"));
-      body.append(tabs);
-      if (sort === "gems")
-        body.append(el("p", "ch-note", "Shorts that got far more views than this channel's typical Short (×N = times its usual)."));
-      if (!list.length) {
-        body.append(el("p", "ch-note", "No Shorts match these filters."));
-        return;
-      }
-      if (preview && !inLibrary)
-        body.append(el("p", "ch-note", `Loaded ${app.ago(preview.fetchedAt)} · newest ${preview.shorts.length} Shorts`));
-      const gridOpts = { badge: sort === "gems" ? (s: Short) => `×${ratio(s).toFixed(1)}` : undefined };
-      // a channel in your library: its videos can be picked and edited together
-      body.append(inLibrary ? selectableGrid(app, list, play, gridOpts, () => reopen(sort)) : shortGrid(app, list, play, gridOpts));
+      drawResults();
     },
     { k: "channel", h: info.handle || info.id },
   );

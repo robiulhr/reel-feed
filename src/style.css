@@ -2184,6 +2184,12 @@ button[aria-busy="true"] {
 .catpick-status {
   font-weight: 600;
 }
+.cp-search {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  margin: 0 0 8px;
+}
 .cp-filters {
   display: flex;
   flex-wrap: nowrap;

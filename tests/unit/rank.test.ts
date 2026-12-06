@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { sortShorts } from "../../src/explore";
+import { sortShorts, titleHas } from "../../src/explore";
 import { buildQueue, whyOf, placeOf } from "../../src/rank";
 import { emptyShared, migrateLocal, type State } from "../../src/store";
 import { makeDataset, NOW } from "../fixtures/data";
@@ -177,5 +177,15 @@ describe("channel page order", () => {
         .list.map((s) => s.v)
         .reverse(),
     );
+  });
+});
+
+describe("channel page search", () => {
+  it("needs every word, in any case, and works in Bangla", () => {
+    expect(titleHas("Meta Ads scaling in 2026", "ads META")).toBe(true);
+    expect(titleHas("Meta Ads scaling in 2026", "meta google")).toBe(false);
+    expect(titleHas("Meta Ads scaling in 2026", "  ")).toBe(true); // nothing typed: everything
+    expect(titleHas("ব্যবসায় দাম কমানো ভুল", "দাম কমানো")).toBe(true);
+    expect(titleHas("ব্যবসায় দাম কমানো ভুল", "দাম বাড়ানো")).toBe(false);
   });
 });
