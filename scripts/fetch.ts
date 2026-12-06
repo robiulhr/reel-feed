@@ -590,7 +590,9 @@ async function main() {
     const kept = scored.filter((s) => best.has(s.id) || s.ageDays <= KEEP_RECENT_DAYS || s.v.v >= BIG_VIEWS);
     // Cache pruning: beyond the channel's best CACHE_PER_CHANNEL, old Shorts leave the cache
     const ranked = [...scored].sort((a, b) => b.o + b.tr - (a.o + a.tr));
-    const drop = ranked.slice(c.all ? ranked.length : CACHE_PER_CHANNEL).filter((s) => s.ageDays > KEEP_RECENT_DAYS && !best.has(s.id) && s.v.v < BIG_VIEWS);
+    const drop = ranked
+      .slice(c.all ? ranked.length : CACHE_PER_CHANNEL)
+      .filter((s) => s.ageDays > KEEP_RECENT_DAYS && !best.has(s.id) && s.v.v < BIG_VIEWS);
     if (drop.length) {
       const ids = new Set(drop.map((s) => s.id));
       for (const id of ids) delete cache.videos[id];

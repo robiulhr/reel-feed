@@ -241,7 +241,11 @@ async function main() {
         }
       }
       // older pages: a few per run, within the digging allowance
-      for (let n = 0; n < (allOf.has(c.handle) ? 40 : PAGES_PER_RUN) && wantsDig(ch, c.handle) && ch.next && digUnits < BACKFILL_UNITS && !overBudget(); n++) {
+      for (
+        let n = 0;
+        n < (allOf.has(c.handle) ? 40 : PAGES_PER_RUN) && wantsDig(ch, c.handle) && ch.next && digUnits < BACKFILL_UNITS && !overBudget();
+        n++
+      ) {
         digUnits++;
         const j = await yt("playlistItems", { part: "contentDetails", playlistId, maxResults: 50, pageToken: ch.next });
         if (!j) {
