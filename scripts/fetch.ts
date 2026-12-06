@@ -71,6 +71,7 @@ interface ChannelInput {
   cat?: string; // old single category (before multi-category); read for old copies of the list
   id?: string;
   status?: "removed";
+  all?: boolean; // keep EVERY Short of this channel (read its whole list once; no per-channel keep or cache limit)
 }
 interface CachedChannel {
   id: string;
@@ -82,6 +83,7 @@ interface CachedChannel {
   noShorts?: boolean;
   rss?: string[];
   checkedAt?: number;
+  full?: boolean; // an "all" channel whose whole Shorts list has been read
 }
 interface CachedVideo {
   ch: string;
@@ -401,8 +403,9 @@ async function main() {
   // 3. New Shorts: RSS first (free), Shorts playlist only when needed
   console.log(`Checking ${active.length} channels for new uploads${DEEP ? " (deep)" : ""}...`);
   let newCount = 0;
-  await pool(active, CONCURRENCY, async ([, ch]) => {
-    let needPlaylist = DEEP || !ch.checkedAt || now - ch.checkedAt > FORCE_PLAYLIST_CHECK;
+  await pool(active, CONCURRENCY, async ([c, ch]) => {
+    const wantAll = c.all === true && !ch.full; // read the whole list, once
+    let needPlaylist = DEEP || wantAll || !ch.checkedAt || now - ch.checkedAt > FORCE_PLAYLIST_CHECK;
     const feed = await rssIds(ch.id);
     if (feed === null) {
       counts.rssFailed++;
@@ -449,10 +452,11 @@ async function main() {
       }
       pageToken = j.nextPageToken;
       pages++;
-      if (hitKnown && !DEEP) break;
-    } while (pageToken && pages < MAX_PAGES);
+      if (hitKnown && !DEEP && !wantAll) break;
+    } while (pageToken && pages < (wantAll ? 400 : MAX_PAGES));
     ch.checkedAt = now;
-    ch.known = DEEP ? [...ch.known, ...fresh.filter((id) => !ch.known.includes(id))] : [...fresh, ...ch.known];
+    if (wantAll && !pageToken) ch.full = true;
+    ch.known = DEEP || wantAll ? [...ch.known, ...fresh.filter((id) => !ch.known.includes(id))] : [...fresh, ...ch.known];
     newCount += fresh.length;
   });
 
@@ -579,14 +583,14 @@ async function main() {
     const best = new Set(
       [...scored]
         .sort((a, b) => b.o + b.tr - (a.o + a.tr))
-        .slice(0, KEEP_PER_CHANNEL)
+        .slice(0, c.all ? scored.length : KEEP_PER_CHANNEL)
         .map((s) => s.id),
     );
     // (a Short with 1M+ views stays whatever its score: the channel's 150 best by "better than usual" would drop big old ones)
     const kept = scored.filter((s) => best.has(s.id) || s.ageDays <= KEEP_RECENT_DAYS || s.v.v >= BIG_VIEWS);
     // Cache pruning: beyond the channel's best CACHE_PER_CHANNEL, old Shorts leave the cache
     const ranked = [...scored].sort((a, b) => b.o + b.tr - (a.o + a.tr));
-    const drop = ranked.slice(CACHE_PER_CHANNEL).filter((s) => s.ageDays > KEEP_RECENT_DAYS && !best.has(s.id) && s.v.v < BIG_VIEWS);
+    const drop = ranked.slice(c.all ? ranked.length : CACHE_PER_CHANNEL).filter((s) => s.ageDays > KEEP_RECENT_DAYS && !best.has(s.id) && s.v.v < BIG_VIEWS);
     if (drop.length) {
       const ids = new Set(drop.map((s) => s.id));
       for (const id of ids) delete cache.videos[id];

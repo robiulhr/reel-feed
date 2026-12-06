@@ -55,6 +55,7 @@ interface ChannelInput {
   cat?: string;
   id?: string;
   status?: "removed";
+  all?: boolean; // keep EVERY long video of this channel (dig through its whole list; no keep limit)
 }
 interface LongChannel {
   checkedAt?: number;
@@ -194,10 +195,11 @@ async function main() {
 
   // 1. New long videos: each channel's newest page about once a day; older ones are dug up over a few runs
   let digUnits = 0;
-  const wantsDig = (ch?: LongChannel) => !ch?.end && (ch?.pages ?? 0) < TARGET_PAGES;
+  const allOf = new Set(active.filter(({ c }) => c.all).map(({ c }) => c.handle));
+  const wantsDig = (ch?: LongChannel, handle = "") => !ch?.end && (allOf.has(handle) || (ch?.pages ?? 0) < TARGET_PAGES);
   const due = active.filter(({ c }) => {
     const ch = cache.channels[c.handle];
-    return !ch?.checkedAt || wantsDig(ch) || now - ch.checkedAt >= (ch.noLong ? NO_LONG_RECHECK : CHECK_EVERY);
+    return !ch?.checkedAt || wantsDig(ch, c.handle) || now - ch.checkedAt >= (ch.noLong ? NO_LONG_RECHECK : CHECK_EVERY);
   });
   console.log(`Long videos: checking ${due.length} of ${active.length} channels...`);
   let newCount = 0;
@@ -239,7 +241,7 @@ async function main() {
         }
       }
       // older pages: a few per run, within the digging allowance
-      for (let n = 0; n < PAGES_PER_RUN && wantsDig(ch) && ch.next && digUnits < BACKFILL_UNITS && !overBudget(); n++) {
+      for (let n = 0; n < (allOf.has(c.handle) ? 40 : PAGES_PER_RUN) && wantsDig(ch, c.handle) && ch.next && digUnits < BACKFILL_UNITS && !overBudget(); n++) {
         digUnits++;
         const j = await yt("playlistItems", { part: "contentDetails", playlistId, maxResults: 50, pageToken: ch.next });
         if (!j) {
@@ -334,7 +336,7 @@ async function main() {
     const best = new Set(
       [...scored]
         .sort((a, b) => b.o + b.tr - (a.o + a.tr))
-        .slice(0, KEEP_PER_CHANNEL)
+        .slice(0, c.all ? scored.length : KEEP_PER_CHANNEL)
         .map((s) => s.id),
     );
     const kept = scored.filter((s) => best.has(s.id) || s.ageDays <= KEEP_RECENT_DAYS);

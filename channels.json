@@ -40,7 +40,7 @@
   {"name":"Rokomari.com","handle":"@RokomariOfficial","cats":["brandch"]},
   {"name":"Coach Animesh","handle":"@coachanimesh-AK","cats":["sales"]},
   {"name":"Business Mindset","handle":"@1BusinessTalkOfficial","cats":["growth","founders"]},
-  {"name":"Zack D. Films","handle":"@zackdfilms","cats":["facts"]},
+  {"name":"Zack D. Films","handle":"@zackdfilms","cats":["facts"],"all":true},
   {"name":"Alux.com","handle":"@alux","cats":["growth","money"]},
   {"name":"Ai Arif","handle":"@aiarif.official","cats":["money","sales","founders"]},
   {"name":"Learn With Shopify","handle":"@learnwithshopify","cats":["ai","ecom"]},
