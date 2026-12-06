@@ -128,6 +128,32 @@ test.describe("playlists", () => {
     await expect(page.locator("#moreSheet").getByRole("button", { name: /^⏭ Next/ })).toHaveAttribute("aria-pressed", "true"); // a playlist plays one after another
   });
 
+  test("✨ Find more like these suggests library videos and adds them", async ({ app: page }) => {
+    await closeTips(page);
+    for (let i = 0; i < 20 && !/pricing/i.test((await title(page)) ?? ""); i++) await swipe(page, "up"); // a video with look-alikes in the library
+    expect((await title(page)) ?? "").toMatch(/pricing/i);
+    await more(page);
+    await page
+      .locator("#moreSheet")
+      .getByRole("button", { name: /Add to a playlist/ })
+      .click();
+    await page.locator(".dlg").getByLabel("Name of a new playlist").fill("Mix");
+    await page.locator(".dlg").getByRole("button", { name: "＋ Create" }).click();
+    await page.locator(".dlg").getByRole("button", { name: "Close" }).click();
+    await page.locator("#menuBtn").click();
+    await menuPage(page, "playlists");
+    const body = page.locator("#panelBody");
+    await body.locator(".pl-open").filter({ hasText: "Mix" }).click();
+    await body.getByRole("button", { name: /Find more like these/ }).click();
+    const box = body.locator(".pl-sugg");
+    await expect(box).toBeVisible();
+    const n = await box.locator(".topic-vid").count();
+    expect(n).toBeGreaterThan(0);
+    await box.locator(".topic-vid-acts button").first().click(); // one video
+    await expect(box.locator(".topic-vid")).toHaveCount(n - 1 || 0);
+    await expect(body.locator(".pl-rows .topic-vid")).toHaveCount(2); // the first video plus the one added
+  });
+
   test("Delete asks first and has Undo", async ({ app: page }) => {
     await closeTips(page);
     await page.locator("#menuBtn").click();

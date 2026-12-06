@@ -2917,6 +2917,11 @@ button[aria-busy="true"] {
   display: flex;
   flex-direction: column;
 }
+.pl-sugg {
+  margin: 12px 0;
+  padding: 8px 0;
+  border-block: 1px solid var(--line, #2a2a2a);
+}
 .sleep-screen {
   position: fixed;
   inset: 0;

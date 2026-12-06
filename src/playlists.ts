@@ -56,7 +56,7 @@ export function playPlaylist(pl: Playlist, start = 0, back?: () => void) {
 }
 
 // ---------- the page ----------
-const view = { open: "" };
+const view = { open: "", sugg: [] as Short[], suggFor: "" };
 
 /** Menu → Playlists. `rerender` draws the page again after a change. */
 export function renderPlaylistsPage(body: HTMLElement, rerender: () => void, app: AppApi) {
@@ -178,6 +178,24 @@ function renderDetail(body: HTMLElement, rerender: () => void, app: AppApi, pl: 
   const actions = el("div", "topic-actions");
   actions.append(
     btn(`▶ Play (${shortsOf(pl).length})`, () => playPlaylist(pl, 0, rerender), "btn sm primary"),
+    btn("✨ Find more like these", () => {
+      void import("./similar").then((m) => {
+        const seeds = shortsOf(pl);
+        if (!seeds.length) {
+          toast("Add a video first, then I can find more like it");
+          return;
+        }
+        view.sugg = m.similarToMany(
+          app,
+          seeds.map((s) => s.t),
+          new Set(pl.ids),
+          20,
+        );
+        view.suggFor = pl.id;
+        if (!view.sugg.length) toast("Nothing new that fits in your library");
+        rerender();
+      });
+    }),
     btn("🌙 Sleep timer", () => void import("./sleep").then((m) => m.openSleep())),
     btn(
       "Delete",
@@ -205,6 +223,10 @@ function renderDetail(body: HTMLElement, rerender: () => void, app: AppApi, pl: 
     ),
   );
   body.append(opts, actions);
+  if (view.suggFor === pl.id) {
+    view.sugg = view.sugg.filter((s) => !pl.ids.includes(s.id));
+    if (view.sugg.length) renderSuggestions(body, rerender, app, pl);
+  }
 
   if (!pl.ids.length) {
     body.append(el("p", "ch-note", "Empty. Open a video, tap ⋯ → 🎵 Add to a playlist."));
@@ -266,6 +288,52 @@ function renderDetail(body: HTMLElement, rerender: () => void, app: AppApi, pl: 
     rows.append(row);
   });
   body.append(rows);
+}
+
+/** The videos from your library that fit this playlist: add one, or all of them. */
+function renderSuggestions(body: HTMLElement, rerender: () => void, app: AppApi, pl: Playlist) {
+  const box = el("div", "pl-sugg");
+  const head = el("div", "topic-actions");
+  head.append(
+    el("div", "u-h", `✨ Fit this playlist · ${view.sugg.length}`),
+    btn(
+      `＋ Add all ${view.sugg.length}`,
+      () => {
+        const n = view.sugg.length;
+        for (const s of view.sugg) act({ t: "plAdd", id: pl.id, v: s.id, up: now() }, { quiet: true });
+        view.sugg = [];
+        rerender();
+        toast(`Added ${plural(n, "video")}`);
+      },
+      "btn sm primary",
+    ),
+    btn("Hide", () => {
+      view.sugg = [];
+      rerender();
+    }),
+  );
+  box.append(head);
+  for (const s of view.sugg) {
+    const row = el("div", "topic-vid");
+    const img = el("img") as HTMLImageElement;
+    img.alt = "";
+    img.loading = "lazy";
+    app.thumb(img, s.id);
+    const txt = el("div", "topic-vid-txt");
+    txt.append(el("div", "topic-vid-title", s.t));
+    txt.append(el("div", "ch-note", [app.ds.channels[s.ch]?.n ?? "", s.v ? `${app.fmt(s.v)} views` : ""].filter(Boolean).join(" · ")));
+    const add = btn("＋ Add", () => {
+      act({ t: "plAdd", id: pl.id, v: s.id, up: now() });
+      view.sugg = view.sugg.filter((x) => x.id !== s.id);
+      rerender();
+    });
+    add.setAttribute("aria-label", `Add ${s.t} to the playlist`);
+    const acts = el("div", "topic-vid-acts");
+    acts.append(add);
+    row.append(img, txt, acts);
+    box.append(row);
+  }
+  body.append(box);
 }
 
 // ---------- "🎵 Add to a playlist" on a video ----------

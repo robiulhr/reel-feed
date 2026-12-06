@@ -354,6 +354,45 @@ export function matchInLibrary(app: Pick<AppApi, "ds">, text: string, skip: Read
     .map((r) => r.short);
 }
 
+/**
+ * Free and instant: the videos in your library that fit a whole set of videos (a playlist), best first.
+ * Every title adds its words, so words many of the videos share count most. Skips the ids in `skip`
+ * (already in the playlist); no more than 4 from one channel, so one channel doesn't take over.
+ */
+export function similarToMany(app: Pick<AppApi, "ds">, texts: string[], skip: ReadonlySet<string>, limit = 20): Short[] {
+  const ix = getIndex(app);
+  const sum = new Map<string, number>();
+  for (const t of texts) {
+    const { vec, norm } = queryVector(ix, t);
+    for (const [w, x] of vec) sum.set(w, (sum.get(w) ?? 0) + x / norm);
+  }
+  let sq = 0;
+  for (const x of sum.values()) sq += x * x;
+  const norm = Math.sqrt(sq) || 1;
+  const scores = new Map<number, number>();
+  for (const [w, qx] of sum) {
+    const idf = ix.idf.get(w);
+    if (idf === undefined) continue;
+    for (const i of ix.inv.get(w) ?? []) scores.set(i, (scores.get(i) ?? 0) + qx * (ix.docs[i].get(w)! * idf));
+  }
+  const vids = app.ds.videos;
+  const ranked = [...scores]
+    .map(([i, dot]) => ({ i, cos: dot / (norm * ix.norms[i]) }))
+    .filter(({ i, cos }) => cos >= 0.08 && !skip.has(vids[i].id) && app.ds.channels[vids[i].ch]?.st !== "removed")
+    .map(({ i, cos }) => ({ short: vids[i], score: 0.75 * cos + 0.15 * vids[i].o + 0.1 * vids[i].e }))
+    .sort((a, b) => b.score - a.score);
+  const perChannel = new Map<number, number>();
+  const out: Short[] = [];
+  for (const r of ranked) {
+    const n = perChannel.get(r.short.ch) ?? 0;
+    if (n >= 4) continue;
+    perChannel.set(r.short.ch, n + 1);
+    out.push(r.short);
+    if (out.length >= limit) break;
+  }
+  return out;
+}
+
 /** "On YouTube" search for a topic, with its search words filled in (same cost card and results as More like this). */
 export function openTopicSearch(app: AppApi, topic: { id: string; name: string; kw: string[] }) {
   const words = (topic.kw.length ? topic.kw : [topic.name]).join(" ");

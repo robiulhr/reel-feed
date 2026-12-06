@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { normQuery, similarPastSearch, vagueWarning } from "../../src/quota";
-import { similarInLibrary, suggestQuery } from "../../src/similar";
+import { similarInLibrary, similarToMany, suggestQuery } from "../../src/similar";
 import { busy, latest, once } from "../../src/ui";
 import { makeDataset } from "../fixtures/data";
 import type { AppApi } from "../../src/app";
@@ -47,6 +47,24 @@ describe("More like this (library)", () => {
     const per = new Map<number, number>();
     for (const r of similarInLibrary(app, src)) per.set(r.short.ch, (per.get(r.short.ch) ?? 0) + 1);
     for (const n of per.values()) expect(n).toBeLessThanOrEqual(3);
+  });
+
+  it("finds videos that fit a whole playlist, never ones already in it, at most 4 per channel", () => {
+    const seeds = ds.videos.filter((v) => /pricing/i.test(v.t)).slice(0, 2);
+    expect(seeds.length).toBe(2);
+    const skip = new Set(seeds.map((s) => s.id));
+    const res = similarToMany(
+      app,
+      seeds.map((s) => s.t),
+      skip,
+    );
+    expect(res.length).toBeGreaterThan(0);
+    expect(res.every((s) => !skip.has(s.id))).toBe(true);
+    expect(res.some((s) => /pric|psychology/i.test(s.t))).toBe(true);
+    const per = new Map<number, number>();
+    for (const s of res) per.set(s.ch, (per.get(s.ch) ?? 0) + 1);
+    for (const n of per.values()) expect(n).toBeLessThanOrEqual(4);
+    expect(similarToMany(app, [], new Set())).toEqual([]);
   });
 
   it("suggests distinctive words for a YouTube search", () => {
