@@ -3,6 +3,7 @@
  * several lists. Each list has its own feed (top bar chip) and its own view in Saved; its Shorts still show
  * in every other feed as before.
  */
+import { ANIMREF_CHANNELS, ANIMREF_ICON, ANIMREF_ID, ANIMREF_NAME } from "./animref";
 import { btn, el } from "./dom";
 import { act, type ChList, inChList, type Op, persist, state } from "./store";
 import { confirmDialog, requestId, toast } from "./ui";
@@ -25,6 +26,25 @@ export const listSize = (l: ChList, s = state) => l.ch.length + s.manual.filter(
 export function setFeedList(id: string) {
   state.list = id;
   persist();
+}
+
+/** Makes "Animated Video References" with its four channels, once on each device (delete it and it stays deleted). */
+export function seedAnimRef() {
+  const KEY = "ecomgy-reel-feed.seeded";
+  let seen: string[] = [];
+  try {
+    seen = JSON.parse(localStorage.getItem(KEY) ?? "[]");
+  } catch {
+    /* nothing seeded yet */
+  }
+  if (!Array.isArray(seen) || seen.includes(ANIMREF_ID)) return;
+  if (!listById(ANIMREF_ID)) act({ t: "listNew", id: ANIMREF_ID, name: ANIMREF_NAME, icon: ANIMREF_ICON }, { quiet: true });
+  for (const h of ANIMREF_CHANNELS) act({ t: "listAdd", id: ANIMREF_ID, h }, { quiet: true });
+  try {
+    localStorage.setItem(KEY, JSON.stringify([...seen, ANIMREF_ID]));
+  } catch {
+    /* private window: it is made again next time */
+  }
 }
 
 /** Tells the top bar and the feed (panels.ts listens) that lists changed. */

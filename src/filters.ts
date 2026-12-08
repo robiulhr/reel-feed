@@ -4,6 +4,7 @@
  * - Filters sheet: time range, views, language and every main category with its topics (with counts), applied with
  *   "Show N Shorts". Tapping a main category picks all its topics; each topic can also be picked on its own.
  */
+import { ANIMREF_ID, refOnly, setRefOnly } from "./animref";
 import { CATEGORIES, type CatId, catInfo, GROUPS, type GroupId, groupCats, groupOf, isPersonalGroup, type Lang } from "./categories";
 import { longNow } from "./data";
 import { el } from "./dom";
@@ -129,7 +130,7 @@ export function renderFilterBar() {
   els.filtBtn.classList.toggle("on", active > 0);
 
   // biggest main categories for this time range + language (order only changes with those, so chips don't jump)
-  const key = `${feed.ds.generatedAt}|${state.win}|${state.minV}|${state.maxV}|${state.lang}|${state.src}|${state.list}|${state.lists.map((l) => listSize(l)).join()}`;
+  const key = `${feed.ds.generatedAt}|${state.win}|${state.minV}|${state.maxV}|${state.lang}|${state.src}|${state.list}|${refOnly()}|${state.lists.map((l) => listSize(l)).join()}`;
   if (key !== countsKey) {
     countsKey = key;
     const n = counts(state).group;
@@ -150,6 +151,8 @@ export function renderFilterBar() {
   // your channel lists (Competitors, Inspiration…): each is a feed of its own
   const curList = state.list ? listById(state.list) : undefined;
   if (curList) out.push(chip(`${listLabel(curList)} ✕`, { list: "" }, true, `${curList.name} feed. Back to all channels`));
+  if (curList?.id === ANIMREF_ID)
+    out.push(chip("🏷️ Brand & marketing", { ref: "1" }, refOnly(), "Only videos about brands, marketing and sales"));
   for (const l of state.lists) if (l !== curList && listSize(l)) out.push(chip(listLabel(l), { list: l.id }, false, `${l.name} feed`));
   if (state.win !== "all") out.push(chip(`${winLabel(state.win)} ✕`, { clear: "win" }, true, `${winLabel(state.win)}. Remove`));
   if (state.minV || state.maxV)
@@ -184,6 +187,10 @@ export function bindFilterBar() {
     const b = (e.target as HTMLElement).closest("button");
     if (!b) return;
     if (b.dataset.more) return void openFilters(true);
+    if (b.dataset.ref) {
+      setRefOnly(!refOnly());
+      return apply({ ...state });
+    }
     if (b.dataset.list !== undefined) return apply({ ...state, list: b.dataset.list });
     if (b.dataset.clear === "win") return apply({ ...state, win: "all" });
     if (b.dataset.clear === "minV") return apply({ ...state, minV: 0, maxV: 0 });

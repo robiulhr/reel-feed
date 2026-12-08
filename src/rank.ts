@@ -1,3 +1,4 @@
+import { ANIMREF_ID, isBrandRef, refOnly } from "./animref";
 import { type CatId, groupOf, isPersonalGroup } from "./categories";
 import type { Shared, State } from "./store";
 import type { Dataset, Short } from "./types";
@@ -27,6 +28,7 @@ export function feedFilter(ds: Dataset, st: FilterState): (s: Short) => boolean 
   const picked = new Set<string>(st.cats);
   const list = st.list ? st.lists?.find((l) => l.id === st.list) : undefined;
   const inList = list ? new Set(list.ch.map((h) => h.toLowerCase())) : undefined;
+  const refs = list?.id === ANIMREF_ID && refOnly(); // Animated Video References: only brand / marketing / sales videos
   return (s) => {
     const ch = ds.channels[s.ch];
     if (!ch || ch.st === "removed" || hidden.has(ch.h) || bad.has(s.id)) return false;
@@ -38,6 +40,7 @@ export function feedFilter(ds: Dataset, st: FilterState): (s: Short) => boolean 
     if (maxV && s.v >= maxV) return false;
     if (st.lang !== "all" && s.lg !== st.lang) return false;
     const cats = videoCats(s, st);
+    if (refs && !isBrandRef(s, cats)) return false;
     if (picked.size) return cats.some((c) => picked.has(c));
     return !(cats[0] && isPersonalGroup(groupOf(cats[0]))); // Islamic and Learn Shorts have their own chips
   };

@@ -214,3 +214,16 @@ test.describe("sleep mode", () => {
     await expect(page.locator(".sleep-pill")).toHaveCount(0);
   });
 });
+
+test.describe("Animated Video References", () => {
+  test("the list is there from the start, with its Brand & marketing switch", async ({ app: page }) => {
+    await closeTips(page);
+    const chip = page.locator('#chips button[data-list="animref"]');
+    await expect(chip).toHaveText("🎞️ Animated Video References");
+    await chip.click();
+    const sw = page.locator('#chips button[data-ref="1"]');
+    await expect(sw).toHaveAttribute("aria-pressed", "true"); // on until you switch it off
+    await sw.click();
+    await expect(page.locator('#chips button[data-ref="1"]')).toHaveAttribute("aria-pressed", "false");
+  });
+});

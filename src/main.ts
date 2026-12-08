@@ -21,6 +21,7 @@ import { addLocalLog } from "./locallog";
 import * as sync from "./sync";
 import { dailyBackup } from "./backup";
 import { initChannels } from "./channels";
+import { seedAnimRef } from "./lists";
 import { checkForUpdate, loadInitial, onNetworkChange } from "./data";
 import { toast } from "./ui";
 import { warnIfTokenExpiring } from "./health";
@@ -90,6 +91,7 @@ async function boot() {
   renderControls();
   renderMute();
   startVisit(Math.floor(nowSec()));
+  seedAnimRef(); // the "Animated Video References" list, once per device
   loadApi(); // start loading the YouTube player right away
   pool.setRate(state.rate ?? 1);
   pool.setVolume(state.volume ?? 100);

@@ -352,5 +352,8 @@
   {"name":"Athletic Interest","handle":"@athleticinterest","id":"UCddYvBABZ8J47nJxj-69RRw","cats":["marketing","branding","stories"],"addedAt":"2026-11-27T18:45:07.899Z"},
   {"name":"Quiet Wolf","handle":"@quietwolfz","id":"UC6xGqFWil2qps3aZPj5zasA","cats":["marketing","sales","stories"],"addedAt":"2026-11-28T11:59:41.261Z"},
   {"name":"Mass Influence","handle":"@massinfluence","id":"UCDxaQJj3ZmUJS3eLXD57rMw","cats":["marketing","sales","stories"],"addedAt":"2026-11-28T12:16:42.175Z"},
-  {"name":"Trakin Hub","handle":"@trakindotai","id":"UCS41vQywEPAnFI2-D7QHhJg","cats":["ai"],"addedAt":"2026-12-02T01:03:18.292Z"}
+  {"name":"Trakin Hub","handle":"@trakindotai","id":"UCS41vQywEPAnFI2-D7QHhJg","cats":["ai"],"addedAt":"2026-12-02T01:03:18.292Z"},
+  {"name":"Kuldeep Singhania Shorts","handle":"@KuldeepSinghaniaShorts","cats":["facts"],"all":true},
+  {"name":"Mangesh Shinde Shorts","handle":"@mangeshshindeshorts","cats":["facts"],"all":true},
+  {"name":"Thinketh","handle":"@Thinketh-","cats":["facts"],"all":true}
 ]
