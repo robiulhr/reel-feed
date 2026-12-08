@@ -56,8 +56,8 @@
   {"name":"Satori Graphics","handle":"@SatoriGraphics","cats":["creative"]},
   {"name":"Ecom Mastery","handle":"@EcomMasteryYT","cats":["ads","ecom"]},
   {"name":"Bloomberg Originals","handle":"@business","cats":["facts"]},
-  {"name":"Mangesh Shinde Shorts","handle":"@mangeshshindeshorts","cats":["facts"]},
-  {"name":"Kuldeep Singhania Shorts","handle":"@KuldeepSinghaniaShorts","cats":["comedy"]},
+  {"name":"Mangesh Shinde Shorts","handle":"@mangeshshindeshorts","cats":["facts"],"all":true},
+  {"name":"Kuldeep Singhania Shorts","handle":"@KuldeepSinghaniaShorts","cats":["comedy"],"all":true},
   {"name":"Divyansh Bhardwaj","handle":"@divyanshbhardwaj.j","cats":["stories","marketing"]},
   {"name":"HubSpot Marketing","handle":"@HubSpotMarketing","cats":["ai","marketing"]},
   {"name":"StoryBrand With Donald Miller","handle":"@StoryBrand","cats":["marketing","branding"]},
@@ -73,7 +73,7 @@
   {"name":"Neil Patel","handle":"@neilpatel","cats":["marketing","ai"]},
   {"name":"Milo's Money Stories","handle":"@MilosMoneyStories","cats":["money"]},
   {"name":"Aduok Biztales","handle":"@aduok_biztales","cats":["marketing"]},
-  {"name":"Thinketh","handle":"@Thinketh-","cats":["career"]},
+  {"name":"Thinketh","handle":"@Thinketh-","cats":["career"],"all":true},
   {"name":"Banglalink Digital","handle":"@banglalinkdigital","cats":["brandch","brandfun"]},
   {"name":"GaryVee Video Experience","handle":"@GaryVeeVideoExperience","cats":["founders"]},
   {"name":"Startup Universe","handle":"@StartupsUniverse","cats":["founders","ai"]},
@@ -352,8 +352,5 @@
   {"name":"Athletic Interest","handle":"@athleticinterest","id":"UCddYvBABZ8J47nJxj-69RRw","cats":["marketing","branding","stories"],"addedAt":"2026-11-27T18:45:07.899Z"},
   {"name":"Quiet Wolf","handle":"@quietwolfz","id":"UC6xGqFWil2qps3aZPj5zasA","cats":["marketing","sales","stories"],"addedAt":"2026-11-28T11:59:41.261Z"},
   {"name":"Mass Influence","handle":"@massinfluence","id":"UCDxaQJj3ZmUJS3eLXD57rMw","cats":["marketing","sales","stories"],"addedAt":"2026-11-28T12:16:42.175Z"},
-  {"name":"Trakin Hub","handle":"@trakindotai","id":"UCS41vQywEPAnFI2-D7QHhJg","cats":["ai"],"addedAt":"2026-12-02T01:03:18.292Z"},
-  {"name":"Kuldeep Singhania Shorts","handle":"@KuldeepSinghaniaShorts","cats":["facts"],"all":true},
-  {"name":"Mangesh Shinde Shorts","handle":"@mangeshshindeshorts","cats":["facts"],"all":true},
-  {"name":"Thinketh","handle":"@Thinketh-","cats":["facts"],"all":true}
+  {"name":"Trakin Hub","handle":"@trakindotai","id":"UCS41vQywEPAnFI2-D7QHhJg","cats":["ai"],"addedAt":"2026-12-02T01:03:18.292Z"}
 ]

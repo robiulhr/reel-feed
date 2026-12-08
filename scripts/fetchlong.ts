@@ -25,6 +25,16 @@ import { isoSeconds } from "./duration";
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const ENV_FILE = join(ROOT, ".env");
 const CHANNELS_FILE = join(ROOT, "channels.json");
+/** The same handle twice in channels.json would list every video twice: keep the first entry (and any "all" on a later one). */
+function uniqueChannels<T extends { handle: string; all?: boolean }>(list: T[]): T[] {
+  const seen = new Map<string, T>();
+  for (const c of list) {
+    const first = seen.get(c.handle.toLowerCase());
+    if (first) first.all ||= c.all;
+    else seen.set(c.handle.toLowerCase(), c);
+  }
+  return [...seen.values()];
+}
 const CACHE_DIR = join(ROOT, "data");
 const SHORTS_CACHE_FILE = join(CACHE_DIR, "cache.json"); // written by scripts/fetch.ts: handle → channel id, name, picture
 const CACHE_FILE = join(CACHE_DIR, "long-cache.json");
@@ -169,7 +179,7 @@ const r2 = (n: number) => Math.round(n * 100) / 100;
 async function main() {
   const t0 = Date.now();
   const now = Math.floor(t0 / 1000);
-  const list: ChannelInput[] = JSON.parse(readFileSync(CHANNELS_FILE, "utf8"));
+  const list = uniqueChannels(JSON.parse(readFileSync(CHANNELS_FILE, "utf8")) as ChannelInput[]);
   const shortsCache: { channels?: Record<string, { id: string; title: string; thumb: string; subs: number }> } = existsSync(
     SHORTS_CACHE_FILE,
   )
