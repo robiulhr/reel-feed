@@ -49,7 +49,7 @@ jobs:
         run: npm run test:e2e
       - name: Keep the test report if something failed
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: playwright-report
           path: playwright-report
