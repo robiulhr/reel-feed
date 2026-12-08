@@ -216,14 +216,22 @@ test.describe("sleep mode", () => {
 });
 
 test.describe("Animated Video References", () => {
-  test("the list is there from the start, with its Brand & marketing switch", async ({ app: page }) => {
+  test("the list is there from the start, with its Brand & marketing and region switches", async ({ app: page }) => {
     await closeTips(page);
     const chip = page.locator('#chips button[data-list="animref"]');
     await expect(chip).toHaveText("🎞️ Animated Video References");
     await chip.click();
-    const sw = page.locator('#chips button[data-ref="1"]');
-    await expect(sw).toHaveAttribute("aria-pressed", "true"); // on until you switch it off
-    await sw.click();
-    await expect(page.locator('#chips button[data-ref="1"]')).toHaveAttribute("aria-pressed", "false");
+    const mode = page.locator('#chips button[data-ref="1"]');
+    await expect(mode).toHaveText("🏷️ Brand & marketing"); // on until you change it
+    await mode.click();
+    await expect(page.locator('#chips button[data-ref="1"]')).toHaveText("🏷️ + Business");
+    await page.locator('#chips button[data-ref="1"]').click();
+    await expect(page.locator('#chips button[data-ref="1"]')).toHaveText("🏷️ All videos");
+    const region = page.locator('#chips button[data-region="1"]');
+    await expect(region).toHaveText("🌍 All regions");
+    await region.click();
+    await expect(page.locator('#chips button[data-region="1"]')).toHaveText("🇮🇳 India");
+    await page.locator('#chips button[data-region="1"]').click();
+    await expect(page.locator('#chips button[data-region="1"]')).toHaveText("🇧🇩 Bangladesh");
   });
 });

@@ -25,32 +25,113 @@ const REF_CATS: readonly CatId[] = [
   "agency",
 ];
 
-/** Words in a title that mark a brand, marketing, sales or sales-psychology video (English and Hindi/Hinglish). */
+/** Words that mark a brand, marketing or sales title. Only a stand-in until the judged videos (ref.json) have loaded. */
 const REF_WORDS =
-  /\b(brands?|branding|marketing|marketer|sales?|selling|sell|sold|customers?|consumers?|buyers?|shoppers?|psychology|psychological|pricing|prices?|priced|discounts?|offers?|deals?|advertis\w*|ads?|commercials?|campaigns?|slogans?|taglines?|logos?|packaging|startups?|founders?|ceo|entrepreneurs?|business(?:es)?|compan(?:y|ies)|profits?|revenue|billion(?:aire)?s?|stores?|retail\w*|products?|market|trick|strategy|strateg(?:y|ies)|nike|apple|coca[- ]?cola|pepsi|mcdonald'?s|amazon|tesla|starbucks|ikea|adidas|samsung|netflix|zara|tata|ambani|walmart|google|disney|lego|ferrari|rolex|gucci|louis vuitton|burger king|kfc|domino'?s|patanjali|amul|parle|money|rich|wealthw*|buy|buying|bought|luxury|expensive|cheap|free|shops?|shopping|mall|empire|monopoly|loss|losses|airlines?|banks?|adani|jio|reliance|flipkart|zomato|swiggy|paytm|ola|byjuw*|maruti|hyundai|toyota|bmw|mercedes|uber|meta|facebook|instagram|youtube|openai|microsoft|intel|nvidia|sony|nokia|kodak|pizza|cola|chips|biscuits?|maggi|nestle|unilever|colgate|dove|lays|cadbury|oreo|mrbeast|cost|worth|dollars?|rupees?|crore|lakh|trillion|investors?|investw*|ipo|stock|shares|valuation|scam|fraud|rebrandw*|label|loyalty|subscription|membership|coupon|upsell|bundle|scarcity|fomo|anchorw*|nudge|persuasion|influence|habit|addictw*|manipulatw*)\b|ब्रांड|मार्केटिंग|बिज़नेस|बिजनेस|कंपनी|सेल्स|ग्राहक|विज्ञापन|ব্র্যান্ড|মার্কেটিং|ব্যবসা|কোম্পানি|বিজ্ঞাপন|বিক্রি/i;
+  /\b(brands?|branding|marketing|sales?|selling|customers?|consumers?|psychology|pricing|prices?|discounts?|advertis\w*|ads?|campaigns?|logos?|packaging|startups?|founders?|ceo|business|compan(?:y|ies)|profits?|revenue|billion\w*|nike|apple|coca[- ]?cola|pepsi|mcdonald'?s|amazon|tesla|starbucks|google|ambani|tata)\b|ब्रांड|मार्केटिंग|ব্র্যান্ড|মার্কেটিং/i;
 
 /** Is this video about brands, marketing, sales or sales psychology? (`cats` = its categories, your fix first) */
 export const isBrandRef = (s: Pick<Short, "t" | "g">, cats: readonly CatId[]): boolean =>
   (!s.g && cats.some((c) => REF_CATS.includes(c))) || REF_WORDS.test(s.t);
 
-// "Brand & marketing only" is kept on this device, like the other view choices
-const KEY = "ecomgy-reel-feed.animref-only";
-let only: boolean | undefined;
-export function refOnly(): boolean {
-  if (only === undefined) {
-    try {
-      only = localStorage.getItem(KEY) !== "0"; // on until you switch it off
-    } catch {
-      only = true;
-    }
-  }
-  return only;
-}
-export function setRefOnly(on: boolean) {
-  only = on;
+// ---------- what the feed shows ----------
+/** How much of the list: 1 = brands, marketing and sales; 2 = also business knowledge; 0 = every video. */
+export type RefMode = 0 | 1 | 2;
+/** Which part of the world ("" = anywhere). Asia means India, Bangladesh and the rest of Asia together. */
+export type RefRegion = "" | "I" | "B" | "asia" | "G";
+export const REGIONS: { id: RefRegion; label: string }[] = [
+  { id: "", label: "🌍 All regions" },
+  { id: "I", label: "🇮🇳 India" },
+  { id: "B", label: "🇧🇩 Bangladesh" },
+  { id: "asia", label: "🌏 Asia" },
+  { id: "G", label: "🌐 Global" },
+];
+export const MODE_LABEL: Record<RefMode, string> = { 1: "🏷️ Brand & marketing", 2: "🏷️ + Business", 0: "🏷️ All videos" };
+
+const KEY_MODE = "ecomgy-reel-feed.animref-mode";
+const KEY_REGION = "ecomgy-reel-feed.animref-region";
+const read = (k: string) => {
   try {
-    localStorage.setItem(KEY, on ? "1" : "0");
+    return localStorage.getItem(k);
+  } catch {
+    return null;
+  }
+};
+const write = (k: string, v: string) => {
+  try {
+    localStorage.setItem(k, v);
   } catch {
     /* private window: it just won't be remembered */
   }
+};
+let mode: RefMode | undefined;
+export function refMode(): RefMode {
+  if (mode === undefined) {
+    const v = read(KEY_MODE);
+    mode = v === "0" ? 0 : v === "2" ? 2 : 1; // brand & marketing until you change it
+  }
+  return mode;
+}
+export const nextMode = (m: RefMode): RefMode => (m === 1 ? 2 : m === 2 ? 0 : 1);
+export function setRefMode(m: RefMode) {
+  mode = m;
+  write(KEY_MODE, String(m));
+}
+let region: RefRegion | undefined;
+export function refRegion(): RefRegion {
+  if (region === undefined) {
+    const v = read(KEY_REGION);
+    region = REGIONS.some((r) => r.id === v) ? (v as RefRegion) : "";
+  }
+  return region;
+}
+export function setRefRegion(r: RefRegion) {
+  region = r;
+  write(KEY_REGION, r);
+}
+export const nextRegion = (r: RefRegion): RefRegion => REGIONS[(REGIONS.findIndex((x) => x.id === r) + 1) % REGIONS.length].id;
+/** One word for "what is the feed showing", so caches know when to refresh. */
+export const refKey = () => `${refMode()}${refRegion()}${data ? 1 : 0}`;
+
+// ---------- the judged videos (public/data/ref.json, made by scripts/animref.ts) ----------
+interface RefData {
+  strong: Set<string>;
+  more: Set<string>;
+  region: Record<"I" | "B" | "A", Set<string>>;
+}
+let data: RefData | null = null;
+const ids = (x: unknown) => new Set(typeof x === "string" ? x.split(" ").filter(Boolean) : []);
+/** Loads the judged videos once. Resolves true when they are there (the feed then re-draws). */
+export async function loadRef(base: string): Promise<boolean> {
+  if (data) return false;
+  try {
+    const r = await fetch(`${base}data/ref.json`, { cache: "no-store", signal: AbortSignal.timeout(8000) });
+    if (!r.ok) return false;
+    const j = await r.json();
+    data = { strong: ids(j.s), more: ids(j.e), region: { I: ids(j.r?.I), B: ids(j.r?.B), A: ids(j.r?.A) } };
+    return true;
+  } catch {
+    return false; // until it loads, the word list above stands in
+  }
+}
+
+/** The test for the Animated Video References feed, or undefined when it should show everything. */
+export function refFilter(): ((s: Pick<Short, "id" | "t" | "g">, cats: readonly CatId[]) => boolean) | undefined {
+  const m = refMode();
+  const rg = refRegion();
+  if (!m && !rg) return undefined;
+  return (s, cats) => {
+    if (!data) return m === 0 || isBrandRef(s, cats); // not loaded yet: the word list
+    const level = data.strong.has(s.id) ? 2 : data.more.has(s.id) ? 1 : 0;
+    if (m === 1 && level < 2) return false;
+    if (m === 2 && level < 1) return false;
+    if (!rg) return true;
+    if (!level) return false; // the region is only known for videos about brands and business
+    const inI = data.region.I.has(s.id);
+    const inB = data.region.B.has(s.id);
+    const inA = data.region.A.has(s.id);
+    if (rg === "I") return inI;
+    if (rg === "B") return inB;
+    if (rg === "asia") return inI || inB || inA;
+    return !inI && !inB && !inA; // global
+  };
 }

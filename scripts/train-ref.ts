@@ -1,0 +1,90 @@
+/**
+ * Learns the small model for "Animated Video References" from the hand-labelled videos in ref/training.tsv
+ * (one line per video: id, channel, tier B/M/S/E/?/N, region I/B/A/G or -, title) and writes ref/model.json.
+ *
+ *   npm run train:ref            learn, print how accurate it is on videos it did not see, write the model
+ *
+ * Fix a label in ref/training.tsv (or add lines) and run it again to teach the model your corrections.
+ */
+import { readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { features, fit, type Model, probability, slim } from "./refmodel";
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
+const rows = readFileSync(join(ROOT, "ref/training.tsv"), "utf8")
+  .split(/\r?\n/)
+  .filter(Boolean)
+  .map((l) => {
+    const [id, ch, tier, region, ...t] = l.split("\t");
+    const title = t.join("\t");
+    return { id, ch, tier, region, title, f: features(title, ch) };
+  });
+
+const strong = (t: string) => t === "B" || t === "M" || t === "S";
+const relevant = (t: string) => t !== "N" && t !== "?";
+
+// hold back 20% to measure on videos the model has not seen
+let seed = 99;
+const rnd = () => {
+  seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+  return seed / 0x7fffffff;
+};
+const test: typeof rows = [];
+const train: typeof rows = [];
+for (const r of rows) (rnd() < 0.2 ? test : train).push(r);
+
+const learn = (set: typeof rows) => ({
+  rel: fit(set.map((r) => ({ f: r.f, y: relevant(r.tier) ? 1 : 0 }))), // any of B M S E
+  strong: fit(set.filter((r) => relevant(r.tier)).map((r) => ({ f: r.f, y: strong(r.tier) ? 1 : 0 }))), // B M S rather than E
+  reg: Object.fromEntries(
+    (["I", "B", "A"] as const).map((k) => [
+      k,
+      fit(set.filter((r) => relevant(r.tier) && r.region !== "-").map((r) => ({ f: r.f, y: r.region === k ? 1 : 0 }))),
+    ]),
+  ) as Record<"I" | "B" | "A", Model>,
+});
+
+const m = learn(train);
+const report = (name: string, pred: (r: (typeof rows)[number]) => boolean, truth: (r: (typeof rows)[number]) => boolean, set = test) => {
+  let tp = 0;
+  let fp = 0;
+  let fn = 0;
+  for (const r of set) {
+    const p = pred(r);
+    const t = truth(r);
+    if (p && t) tp++;
+    else if (p) fp++;
+    else if (t) fn++;
+  }
+  console.log(
+    `${name}: precision ${(tp / (tp + fp || 1)).toFixed(2)}, recall ${(tp / (tp + fn || 1)).toFixed(2)} (${tp} right, ${fp} wrong, ${fn} missed)`,
+  );
+};
+console.log(`${train.length} videos to learn from, ${test.length} held back`);
+for (const th of [0.4, 0.5, 0.6, 0.7])
+  report(
+    `relevant at ${th}`,
+    (r) => probability(m.rel, r.f) >= th,
+    (r) => relevant(r.tier),
+  );
+report(
+  "brand/marketing/sales at 0.7",
+  (r) => probability(m.rel, r.f) >= 0.5 && probability(m.strong, r.f) >= 0.5,
+  (r) => strong(r.tier),
+);
+for (const k of ["I", "A"] as const)
+  report(
+    `region ${k}`,
+    (r) => probability(m.reg[k], r.f) >= 0.5,
+    (r) => r.region === k,
+    test.filter((r) => relevant(r.tier)),
+  );
+
+// the final model learns from everything
+const all = learn(rows);
+writeFileSync(
+  join(ROOT, "ref/model.json"),
+  JSON.stringify({ rel: slim(all.rel), strong: slim(all.strong), reg: { I: slim(all.reg.I), B: slim(all.reg.B), A: slim(all.reg.A) } }),
+);
+console.log("wrote ref/model.json");

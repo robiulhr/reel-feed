@@ -7,7 +7,7 @@
  * Which Short or long video comes first follows the same ranking as the feed (the For You / Trending / … choice),
  * but the row is picked once per set of filters, so it doesn't reshuffle every time you come back.
  */
-import { refOnly } from "./animref";
+import { refKey } from "./animref";
 import { loadLong } from "./data";
 import { ago, compact, el } from "./dom";
 import { openChannelOf, setLongSource } from "./explore";
@@ -128,7 +128,7 @@ const filtersKey = () =>
     state.lang,
     state.cats.join(),
     state.list,
-    refOnly(),
+    refKey(),
     state.src,
     state.hidden.length,
     Object.keys(state.catFix).length,

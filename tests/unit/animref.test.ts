@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { ANIMREF_ID, isBrandRef, setRefOnly } from "../../src/animref";
+import { describe, expect, it, vi } from "vitest";
+import { ANIMREF_ID, isBrandRef, loadRef, setRefMode, setRefRegion } from "../../src/animref";
 import { feedFilter } from "../../src/rank";
 import type { Dataset, Short } from "../../src/types";
 
@@ -41,8 +41,46 @@ describe("Animated Video References", () => {
       lists: [{ id: ANIMREF_ID, name: "x", icon: "x", ch: ["@zackdfilms"] }],
     } as never;
     expect(ds.videos.filter(feedFilter(ds, st)).map((s) => s.id)).toEqual(["1"]);
-    setRefOnly(false);
+    setRefMode(0);
     expect(ds.videos.filter(feedFilter(ds, st)).map((s) => s.id)).toEqual(["1", "2"]);
-    setRefOnly(true);
+    setRefMode(1);
+  });
+
+  it("uses the judged file: modes and regions", async () => {
+    vi.stubGlobal("fetch", async () => ({ ok: true, json: async () => ({ s: "a b c", e: "d", r: { I: "a d", B: "", A: "b" } }) }));
+    expect(await loadRef("/")).toBe(true);
+    const ds = {
+      channels: [{ h: "@zackdfilms", st: "active" }],
+      videos: ["a", "b", "c", "d", "x"].map((id) => v(id, "title")),
+    } as unknown as Dataset;
+    const st = {
+      win: "all",
+      lang: "all",
+      cats: [],
+      hidden: [],
+      bad: [],
+      catFix: {},
+      list: ANIMREF_ID,
+      lists: [{ id: ANIMREF_ID, name: "x", icon: "x", ch: ["@zackdfilms"] }],
+    } as never;
+    const ids = () => ds.videos.filter(feedFilter(ds, st)).map((s) => s.id);
+    setRefMode(1);
+    setRefRegion("");
+    expect(ids()).toEqual(["a", "b", "c"]); // brand, marketing and sales
+    setRefMode(2);
+    expect(ids()).toEqual(["a", "b", "c", "d"]); // plus business
+    setRefMode(0);
+    expect(ids()).toEqual(["a", "b", "c", "d", "x"]); // everything
+    setRefMode(1);
+    setRefRegion("I");
+    expect(ids()).toEqual(["a"]);
+    setRefRegion("asia");
+    expect(ids()).toEqual(["a", "b"]);
+    setRefRegion("B");
+    expect(ids()).toEqual([]);
+    setRefRegion("G");
+    expect(ids()).toEqual(["c"]);
+    setRefRegion("");
+    vi.unstubAllGlobals();
   });
 });

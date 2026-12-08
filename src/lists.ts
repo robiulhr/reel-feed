@@ -3,7 +3,7 @@
  * several lists. Each list has its own feed (top bar chip) and its own view in Saved; its Shorts still show
  * in every other feed as before.
  */
-import { ANIMREF_CHANNELS, ANIMREF_ICON, ANIMREF_ID, ANIMREF_NAME } from "./animref";
+import { ANIMREF_CHANNELS, ANIMREF_ICON, ANIMREF_ID, ANIMREF_NAME, loadRef } from "./animref";
 import { btn, el } from "./dom";
 import { act, type ChList, inChList, type Op, persist, state } from "./store";
 import { confirmDialog, requestId, toast } from "./ui";
@@ -45,6 +45,11 @@ export function seedAnimRef() {
   } catch {
     /* private window: it is made again next time */
   }
+}
+
+/** Loads which Animated Video References are about brands and where (a small file); the feed redraws when it arrives. */
+export function startAnimRef() {
+  if (listById(ANIMREF_ID)) void loadRef(import.meta.env.BASE_URL).then((ok) => ok && listsChanged());
 }
 
 /** Tells the top bar and the feed (panels.ts listens) that lists changed. */

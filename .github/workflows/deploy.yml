@@ -90,6 +90,11 @@ jobs:
         env:
           YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
 
+      # Which "Animated Video References" videos are about brands, marketing and sales, and which region (public/data/ref.json)
+      - name: Sort the Animated Video References
+        run: npm run fetch:ref
+        continue-on-error: true
+
       - uses: actions/cache/save@v6
         if: always() # keep the cache (and the API usage log) even if the fetch failed
         with:

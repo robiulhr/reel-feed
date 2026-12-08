@@ -7,6 +7,8 @@
     "fetch": "tsx scripts/fetch.ts",
     "fetch:deep": "tsx scripts/fetch.ts --deep",
     "fetch:long": "tsx scripts/fetchlong.ts",
+    "fetch:ref": "tsx scripts/animref.ts",
+    "train:ref": "tsx scripts/train-ref.ts",
     "dev": "vite --host",
     "build": "vite build",
     "typecheck": "tsc --noEmit",
