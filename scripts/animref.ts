@@ -11,14 +11,14 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { ANIMREF_CHANNELS } from "../src/animref";
+import { ANIMREF_CHANNELS, ANIMREF_MORE } from "../src/animref";
 import { features, type Model, probability } from "./refmodel";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const OUT = join(ROOT, "public/data/ref.json");
 type Raw = { channels: { h: string }[]; videos: [string, number, string, ...unknown[]][] };
 
-const handles = new Set(ANIMREF_CHANNELS.map((h) => h.toLowerCase()));
+const handles = new Set([...ANIMREF_CHANNELS, ...ANIMREF_MORE].map((h) => h.toLowerCase()));
 const known = new Map<string, { tier: string; region: string }>();
 for (const l of readFileSync(join(ROOT, "ref/training.tsv"), "utf8").split(/\r?\n/)) {
   const [id, , tier, region] = l.split("\t");

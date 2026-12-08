@@ -67,7 +67,7 @@ export function fit(rows: { f: string[]; y: 0 | 1 }[], epochs = 25, lr = 0.2, l2
 }
 
 /** Keeps only the features that matter (smaller file), rounded. */
-export function slim(m: Model, minAbs = 0.08): Model {
+export function slim(m: Model, minAbs = 0.25): Model {
   const w: Record<string, number> = {};
   for (const [k, v] of Object.entries(m.w)) if (Math.abs(v) >= minAbs) w[k] = Math.round(v * 100) / 100;
   return { b: Math.round(m.b * 100) / 100, w };

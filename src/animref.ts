@@ -9,7 +9,20 @@ import type { Short } from "./types";
 export const ANIMREF_ID = "animref";
 export const ANIMREF_NAME = "Animated Video References";
 export const ANIMREF_ICON = "🎞️";
+/** The channels the list was made with (every device gets these at first) … */
 export const ANIMREF_CHANNELS = ["@zackdfilms", "@KuldeepSinghaniaShorts", "@mangeshshindeshorts", "@Thinketh-"];
+/** … and the ones added later: each is put in the list once per device, so what you take out stays out. */
+export const ANIMREF_MORE = [
+  "@TheOutliners.",
+  "@ByAnuragBansal",
+  "@TheBrandSaga",
+  "@quietwolfz",
+  "@Shivanshu.Agrawal",
+  "@rahulmalodiaofficial",
+  "@tanmandhanse",
+  "@marketing.yatra1",
+  "@SunilChoudhary_51",
+];
 
 /** Topics that already say "brand / marketing / sales" (the app's own sorting of a video, when it was not just a guess). */
 const REF_CATS: readonly CatId[] = [

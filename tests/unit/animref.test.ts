@@ -84,3 +84,28 @@ describe("Animated Video References", () => {
     vi.unstubAllGlobals();
   });
 });
+
+describe("Animated Video References: the list on a device", () => {
+  it("is made once with every channel, and channels added later are put in once", async () => {
+    localStorage.clear();
+    const { seedAnimRef, listById } = await import("../../src/lists");
+    const { ANIMREF_CHANNELS, ANIMREF_MORE } = await import("../../src/animref");
+    const { act } = await import("../../src/store");
+    seedAnimRef();
+    const all = [...ANIMREF_CHANNELS, ...ANIMREF_MORE].map((h) => h.toLowerCase());
+    expect(listById(ANIMREF_ID)?.ch.map((h) => h.toLowerCase())).toEqual(all);
+    act({ t: "listRemove", id: ANIMREF_ID, h: ANIMREF_MORE[0] }, { quiet: true });
+    seedAnimRef(); // a channel you took out stays out
+    expect(listById(ANIMREF_ID)?.ch.length).toBe(all.length - 1);
+  });
+  it("tops up a device that had the first four", async () => {
+    localStorage.clear();
+    localStorage.setItem("ecomgy-reel-feed.seeded", JSON.stringify([ANIMREF_ID]));
+    const { seedAnimRef, listById } = await import("../../src/lists");
+    const { ANIMREF_MORE } = await import("../../src/animref");
+    const { act } = await import("../../src/store");
+    for (const h of ANIMREF_MORE) act({ t: "listRemove", id: ANIMREF_ID, h }, { quiet: true });
+    seedAnimRef();
+    expect(listById(ANIMREF_ID)?.ch.length).toBeGreaterThanOrEqual(ANIMREF_MORE.length + 4);
+  });
+});

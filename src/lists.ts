@@ -3,7 +3,7 @@
  * several lists. Each list has its own feed (top bar chip) and its own view in Saved; its Shorts still show
  * in every other feed as before.
  */
-import { ANIMREF_CHANNELS, ANIMREF_ICON, ANIMREF_ID, ANIMREF_NAME, loadRef } from "./animref";
+import { ANIMREF_CHANNELS, ANIMREF_ICON, ANIMREF_ID, ANIMREF_MORE, ANIMREF_NAME, loadRef } from "./animref";
 import { btn, el } from "./dom";
 import { act, type ChList, inChList, type Op, persist, state } from "./store";
 import { confirmDialog, requestId, toast } from "./ui";
@@ -28,7 +28,10 @@ export function setFeedList(id: string) {
   persist();
 }
 
-/** Makes "Animated Video References" with its four channels, once on each device (delete it and it stays deleted). */
+/**
+ * Makes "Animated Video References" with its channels, once on each device; channels added to it later are put in once
+ * too. Delete the list or take a channel out and it stays out.
+ */
 export function seedAnimRef() {
   const KEY = "ecomgy-reel-feed.seeded";
   let seen: string[] = [];
@@ -37,11 +40,22 @@ export function seedAnimRef() {
   } catch {
     /* nothing seeded yet */
   }
-  if (!Array.isArray(seen) || seen.includes(ANIMREF_ID)) return;
-  if (!listById(ANIMREF_ID)) act({ t: "listNew", id: ANIMREF_ID, name: ANIMREF_NAME, icon: ANIMREF_ICON }, { quiet: true });
-  for (const h of ANIMREF_CHANNELS) act({ t: "listAdd", id: ANIMREF_ID, h }, { quiet: true });
+  if (!Array.isArray(seen)) return;
+  const before = seen.length;
+  if (!seen.includes(ANIMREF_ID)) {
+    if (!listById(ANIMREF_ID)) act({ t: "listNew", id: ANIMREF_ID, name: ANIMREF_NAME, icon: ANIMREF_ICON }, { quiet: true });
+    for (const h of ANIMREF_CHANNELS) act({ t: "listAdd", id: ANIMREF_ID, h }, { quiet: true });
+    seen.push(ANIMREF_ID);
+  }
+  for (const h of ANIMREF_MORE) {
+    const tag = `${ANIMREF_ID}+${h.toLowerCase()}`;
+    if (seen.includes(tag)) continue;
+    if (listById(ANIMREF_ID)) act({ t: "listAdd", id: ANIMREF_ID, h }, { quiet: true });
+    seen.push(tag);
+  }
+  if (seen.length === before) return;
   try {
-    localStorage.setItem(KEY, JSON.stringify([...seen, ANIMREF_ID]));
+    localStorage.setItem(KEY, JSON.stringify(seen));
   } catch {
     /* private window: it is made again next time */
   }
