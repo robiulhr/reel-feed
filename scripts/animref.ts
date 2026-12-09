@@ -27,13 +27,13 @@ for (const l of readFileSync(join(ROOT, "ref/training.tsv"), "utf8").split(/\r?\
 const model = JSON.parse(readFileSync(join(ROOT, "ref/model.json"), "utf8")) as {
   rel: Model;
   strong: Model;
-  reg: Record<"I" | "B" | "A", Model>;
+  reg: Record<"I" | "B" | "A" | "W", Model>;
 };
 const BANGLA = /[ঀ-৿]|bangladesh|dhaka|bkash|walton|daraz|aarong|grameenphone|\btaka\b|\bpran\b|bashundhara|\bsquare\b.*pharma/i;
 
 const s: string[] = [];
 const e: string[] = [];
-const r: Record<"I" | "B" | "A", string[]> = { I: [], B: [], A: [] };
+const r: Record<"I" | "B" | "A" | "W", string[]> = { I: [], B: [], A: [], W: [] };
 let fromLabels = 0;
 let fromModel = 0;
 const seen = new Set<string>();
@@ -58,16 +58,19 @@ for (const file of ["shorts", "long"]) {
       const p = probability(model.rel, f);
       level = p < 0.45 ? 0 : p >= 0.5 && probability(model.strong, f) >= 0.5 ? 2 : 1;
       if (level) {
-        const best = (["I", "A"] as const).map((k) => [k, probability(model.reg[k], f)] as const).sort((a, b) => b[1] - a[1])[0];
+        const best = (["I", "A", "W"] as const).map((k) => [k, probability(model.reg[k], f)] as const).sort((a, b) => b[1] - a[1])[0];
         region = BANGLA.test(v[2]) ? "B" : best[1] >= 0.5 ? best[0] : "G";
       }
     }
     if (!level) continue;
     (level === 2 ? s : e).push(v[0]);
-    if (region === "I" || region === "B" || region === "A") r[region].push(v[0]);
+    if (region === "I" || region === "B" || region === "A" || region === "W") r[region].push(v[0]);
   }
 }
-writeFileSync(OUT, JSON.stringify({ s: s.join(" "), e: e.join(" "), r: { I: r.I.join(" "), B: r.B.join(" "), A: r.A.join(" ") } }));
+writeFileSync(
+  OUT,
+  JSON.stringify({ s: s.join(" "), e: e.join(" "), r: { I: r.I.join(" "), B: r.B.join(" "), A: r.A.join(" "), W: r.W.join(" ") } }),
+);
 console.log(
-  `Animated Video References: ${s.length} brand/marketing/sales + ${e.length} business videos (${fromLabels} judged by hand, ${fromModel} by the model); India ${r.I.length}, Bangladesh ${r.B.length}, other Asia ${r.A.length}`,
+  `Animated Video References: ${s.length} brand/marketing/sales + ${e.length} business videos (${fromLabels} judged by hand, ${fromModel} by the model); India ${r.I.length}, Bangladesh ${r.B.length}, other Asia ${r.A.length}, outside Asia ${r.W.length}`,
 );

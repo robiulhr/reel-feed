@@ -51,12 +51,13 @@ export const isBrandRef = (s: Pick<Short, "t" | "g">, cats: readonly CatId[]): b
 /** How much of the list: 1 = brands, marketing and sales; 2 = also business knowledge; 0 = every video. */
 export type RefMode = 0 | 1 | 2;
 /** Which part of the world ("" = anywhere). Asia means India, Bangladesh and the rest of Asia together. */
-export type RefRegion = "" | "I" | "B" | "asia" | "G";
+export type RefRegion = "" | "I" | "B" | "asia" | "W" | "G";
 export const REGIONS: { id: RefRegion; label: string }[] = [
   { id: "", label: "🌍 All regions" },
   { id: "I", label: "🇮🇳 India" },
   { id: "B", label: "🇧🇩 Bangladesh" },
   { id: "asia", label: "🌏 Asia" },
+  { id: "W", label: "🌎 Outside Asia" },
   { id: "G", label: "🌐 Global" },
 ];
 export const MODE_LABEL: Record<RefMode, string> = { 1: "🏷️ Brand & marketing", 2: "🏷️ + Business", 0: "🏷️ All videos" };
@@ -110,7 +111,7 @@ export const refKey = () => `${refMode()}${refRegion()}${data ? 1 : 0}`;
 interface RefData {
   strong: Set<string>;
   more: Set<string>;
-  region: Record<"I" | "B" | "A", Set<string>>;
+  region: Record<"I" | "B" | "A" | "W", Set<string>>;
 }
 let data: RefData | null = null;
 const ids = (x: unknown) => new Set(typeof x === "string" ? x.split(" ").filter(Boolean) : []);
@@ -121,7 +122,7 @@ export async function loadRef(base: string): Promise<boolean> {
     const r = await fetch(`${base}data/ref.json`, { cache: "no-store", signal: AbortSignal.timeout(8000) });
     if (!r.ok) return false;
     const j = await r.json();
-    data = { strong: ids(j.s), more: ids(j.e), region: { I: ids(j.r?.I), B: ids(j.r?.B), A: ids(j.r?.A) } };
+    data = { strong: ids(j.s), more: ids(j.e), region: { I: ids(j.r?.I), B: ids(j.r?.B), A: ids(j.r?.A), W: ids(j.r?.W) } };
     return true;
   } catch {
     return false; // until it loads, the word list above stands in
@@ -146,6 +147,7 @@ export function refFilter(): ((s: Pick<Short, "id" | "t" | "g">, cats: readonly 
     if (rg === "I") return inI;
     if (rg === "B") return inB;
     if (rg === "asia") return inI || inB || inA;
-    return !inI && !inB && !inA; // global
+    if (rg === "W") return !inI && !inB && !inA && data.region.W.has(s.id);
+    return !inI && !inB && !inA && !data.region.W.has(s.id); // global: no country
   };
 }

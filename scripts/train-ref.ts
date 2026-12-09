@@ -1,6 +1,6 @@
 /**
  * Learns the small model for "Animated Video References" from the hand-labelled videos in ref/training.tsv
- * (one line per video: id, channel, tier B/M/S/E/?/N, region I/B/A/G or -, title) and writes ref/model.json.
+ * (one line per video: id, channel, tier B/M/S/E/?/N, region I/B/A/W/G or -, title) and writes ref/model.json.
  *
  *   npm run train:ref            learn, print how accurate it is on videos it did not see, write the model
  *
@@ -38,11 +38,11 @@ const learn = (set: typeof rows) => ({
   rel: fit(set.map((r) => ({ f: r.f, y: relevant(r.tier) ? 1 : 0 }))), // any of B M S E
   strong: fit(set.filter((r) => relevant(r.tier)).map((r) => ({ f: r.f, y: strong(r.tier) ? 1 : 0 }))), // B M S rather than E
   reg: Object.fromEntries(
-    (["I", "B", "A"] as const).map((k) => [
+    (["I", "B", "A", "W"] as const).map((k) => [
       k,
       fit(set.filter((r) => relevant(r.tier) && r.region !== "-").map((r) => ({ f: r.f, y: r.region === k ? 1 : 0 }))),
     ]),
-  ) as Record<"I" | "B" | "A", Model>,
+  ) as Record<"I" | "B" | "A" | "W", Model>,
 });
 
 const m = learn(train);
@@ -73,7 +73,7 @@ report(
   (r) => probability(m.rel, r.f) >= 0.5 && probability(m.strong, r.f) >= 0.5,
   (r) => strong(r.tier),
 );
-for (const k of ["I", "A"] as const)
+for (const k of ["I", "A", "W"] as const)
   report(
     `region ${k}`,
     (r) => probability(m.reg[k], r.f) >= 0.5,
@@ -85,6 +85,10 @@ for (const k of ["I", "A"] as const)
 const all = learn(rows);
 writeFileSync(
   join(ROOT, "ref/model.json"),
-  JSON.stringify({ rel: slim(all.rel), strong: slim(all.strong), reg: { I: slim(all.reg.I), B: slim(all.reg.B), A: slim(all.reg.A) } }),
+  JSON.stringify({
+    rel: slim(all.rel),
+    strong: slim(all.strong),
+    reg: { I: slim(all.reg.I), B: slim(all.reg.B), A: slim(all.reg.A), W: slim(all.reg.W) },
+  }),
 );
 console.log("wrote ref/model.json");

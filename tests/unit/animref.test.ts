@@ -47,11 +47,14 @@ describe("Animated Video References", () => {
   });
 
   it("uses the judged file: modes and regions", async () => {
-    vi.stubGlobal("fetch", async () => ({ ok: true, json: async () => ({ s: "a b c", e: "d", r: { I: "a d", B: "", A: "b" } }) }));
+    vi.stubGlobal("fetch", async () => ({
+      ok: true,
+      json: async () => ({ s: "a b c e", e: "d", r: { I: "a d", B: "", A: "b", W: "c" } }),
+    }));
     expect(await loadRef("/")).toBe(true);
     const ds = {
       channels: [{ h: "@zackdfilms", st: "active" }],
-      videos: ["a", "b", "c", "d", "x"].map((id) => v(id, "title")),
+      videos: ["a", "b", "c", "d", "e", "x"].map((id) => v(id, "title")),
     } as unknown as Dataset;
     const st = {
       win: "all",
@@ -66,11 +69,11 @@ describe("Animated Video References", () => {
     const ids = () => ds.videos.filter(feedFilter(ds, st)).map((s) => s.id);
     setRefMode(1);
     setRefRegion("");
-    expect(ids()).toEqual(["a", "b", "c"]); // brand, marketing and sales
+    expect(ids()).toEqual(["a", "b", "c", "e"]); // brand, marketing and sales
     setRefMode(2);
-    expect(ids()).toEqual(["a", "b", "c", "d"]); // plus business
+    expect(ids()).toEqual(["a", "b", "c", "d", "e"]); // plus business
     setRefMode(0);
-    expect(ids()).toEqual(["a", "b", "c", "d", "x"]); // everything
+    expect(ids()).toEqual(["a", "b", "c", "d", "e", "x"]); // everything
     setRefMode(1);
     setRefRegion("I");
     expect(ids()).toEqual(["a"]);
@@ -78,8 +81,10 @@ describe("Animated Video References", () => {
     expect(ids()).toEqual(["a", "b"]);
     setRefRegion("B");
     expect(ids()).toEqual([]);
+    setRefRegion("W");
+    expect(ids()).toEqual(["c"]); // outside Asia
     setRefRegion("G");
-    expect(ids()).toEqual(["c"]);
+    expect(ids()).toEqual(["e"]); // no country
     setRefRegion("");
     vi.unstubAllGlobals();
   });
