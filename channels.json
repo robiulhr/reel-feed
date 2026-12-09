@@ -365,5 +365,7 @@
   {"name":"Doug Sharpe","handle":"@DougSharpe","cats":["marketing","stories","facts"],"all":true},
   {"name":"Danno Cal Drawings","handle":"@DannoDraws","cats":["marketing","stories","facts"],"all":true},
   {"name":"Vivek Ideas","handle":"@VivekSingh-Ideas","cats":["marketing","stories","facts"],"all":true},
-  {"name":"Runway","handle":"@runwayml","id":"UCUBqu_z5uP0AZhYtuyFZB3g","cats":["ai"],"addedAt":"2026-12-09T06:23:24.964Z"}
+  {"name":"Runway","handle":"@runwayml","id":"UCUBqu_z5uP0AZhYtuyFZB3g","cats":["ai"],"addedAt":"2026-12-09T06:23:24.964Z"},
+  {"name":"John Casterline","handle":"@H1T1","cats":["marketing","stories","facts"],"all":true},
+  {"name":"Gen-Z Way","handle":"@GenZway","cats":["marketing","stories","facts"],"all":true}
 ]
