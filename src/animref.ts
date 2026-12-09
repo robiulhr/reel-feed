@@ -23,6 +23,17 @@ export const ANIMREF_MORE = [
   "@marketing.yatra1",
   "@SunilChoudhary_51",
   "@nitishrajputshorts",
+  "@hridyam_jain",
+  "@andyyjiang",
+  "@drew_carrell",
+  "@OurFuture",
+  "@DRshorts",
+  "@GrowthX",
+  "@shankar_unravelled",
+  "@DougSharpe",
+  "@DannoDraws",
+  "@VivekSingh-Ideas",
+  "@SmartNonsense",
 ];
 
 /** Topics that already say "brand / marketing / sales" (the app's own sorting of a video, when it was not just a guess). */
