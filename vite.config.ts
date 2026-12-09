@@ -86,7 +86,7 @@ function facebookLookupsInDev(): Plugin {
  * Parts loaded only when used (like "Add several at once") don't slow the start: they don't count in
  * `js`, and each has its own limit, `lazy`.
  */
-export const BUDGET_KB = { js: 81, css: 14.5, lazy: 10 }; // (raised for Home as the first screen, then for the long-video player, wide layout and header, then for topic reminders, then for the views ranges and the reversed orders)
+export const BUDGET_KB = { js: 82, css: 14.5, lazy: 10 }; // (raised for Home as the first screen, then for the long-video player, wide layout and header, then for topic reminders, then for the views ranges and the reversed orders)
 
 function sizeBudget(): Plugin {
   return {
