@@ -12,7 +12,7 @@
   {"name":"Ben Heath","handle":"@BenHeath","cats":["ads"]},
   {"name":"Think School","handle":"@ThinkSchool","cats":["founders"]},
   {"name":"Ole Strand","handle":"@OleStrandMarketing","cats":["ads"]},
-  {"name":"Khalid Farhan","handle":"@iamkhalidfarhan","cats":["facts","growth"]},
+  {"name":"Khalid Farhan","handle":"@iamkhalidfarhan","cats":["facts","growth"],"all":true},
   {"name":"Sam Piliero","handle":"@SamPiliero","cats":["ads"]},
   {"name":"Raj Shamani","handle":"@rajshamani","cats":["growth"]},
   {"name":"Manel Gomez","handle":"@ManelGomezOfficial","cats":["ads"]},
