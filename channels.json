@@ -10,7 +10,7 @@
   {"name":"Greg Isenberg","handle":"@GregIsenberg","cats":["founders","ai"]},
   {"name":"Yahia Amin","handle":"@yahiaamin","cats":["facts","quran","waz"]},
   {"name":"Ben Heath","handle":"@BenHeath","cats":["ads"]},
-  {"name":"Think School","handle":"@ThinkSchool","cats":["founders"]},
+  {"name":"Think School","handle":"@ThinkSchool","cats":["founders"],"all":true},
   {"name":"Ole Strand","handle":"@OleStrandMarketing","cats":["ads"]},
   {"name":"Khalid Farhan","handle":"@iamkhalidfarhan","cats":["facts","growth"],"all":true},
   {"name":"Sam Piliero","handle":"@SamPiliero","cats":["ads"]},
@@ -372,5 +372,11 @@
   {"name":"Ayush Shukla","handle":"@iamayushshukla","cats":["marketing","stories","facts"],"all":true},
   {"name":"Yash Pratap Singh","handle":"@YashPratapSingh_0001","cats":["marketing","stories","facts"],"all":true},
   {"name":"Artshish","handle":"@Artshishh","cats":["marketing","stories","facts"],"all":true},
-  {"name":"Rajiv Talreja","handle":"@rajiv.talreja","id":"UCYEtmpGBd3jEO1A8sJ4OEMg","cats":["sales","marketing"],"addedAt":"2026-12-11T18:20:22.637Z"}
+  {"name":"Rajiv Talreja","handle":"@rajiv.talreja","id":"UCYEtmpGBd3jEO1A8sJ4OEMg","cats":["sales","marketing"],"addedAt":"2026-12-11T18:20:22.637Z"},
+  {"name":"NoGood","handle":"@NoGoodHQ","cats":["marketing","stories","facts"],"all":true},
+  {"name":"Tarun Singh Tobadia","handle":"@TarunSinghTobadia","cats":["marketing","stories","facts"],"all":true},
+  {"name":"Chetan Kumar","handle":"@Chetankr_in","cats":["marketing","stories","facts"],"all":true},
+  {"name":"Priyanshu Rax","handle":"@PriyanshuRax","cats":["marketing","stories","facts"],"all":true},
+  {"name":"Gyan Infinet","handle":"@GyanInfinet","cats":["marketing","stories","facts"],"all":true},
+  {"name":"Sanskar Saxena","handle":"@ai_withsanskar","cats":["marketing","stories","facts"],"all":true}
 ]
