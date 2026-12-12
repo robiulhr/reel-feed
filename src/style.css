@@ -5470,3 +5470,33 @@ a.hl-ch:hover {
   cursor: pointer;
   white-space: nowrap;
 }
+
+/* Home: "Skip ahead" buttons and the content-visibility that keeps a very long row light */
+.home-skip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 12px 8px;
+}
+.home-skip[hidden] {
+  display: none;
+}
+.home-skip-l {
+  font-size: 13px;
+  opacity: 0.7;
+}
+.home-skip-in {
+  width: 68px;
+  background: var(--chip);
+  color: inherit;
+  border: 1px solid var(--line, transparent);
+  border-radius: 999px;
+  padding: 6px 10px;
+  font-size: 13px;
+  text-align: center;
+}
+.home-short {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 118px auto 250px;
+}

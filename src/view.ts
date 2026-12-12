@@ -74,6 +74,8 @@ export const els = {
   homeRowPrev: $<HTMLButtonElement>("homeRowPrev"),
   homeRowNext: $<HTMLButtonElement>("homeRowNext"),
   homeSeeAll: $<HTMLButtonElement>("homeSeeAll"),
+  homeSkipBtn: $<HTMLButtonElement>("homeSkipBtn"),
+  homeSkipBar: $("homeSkipBar"),
   homeRefresh: $<HTMLButtonElement>("homeRefresh"),
   homePull: $("homePull"),
   homeLong: $("homeLong"),

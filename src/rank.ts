@@ -123,6 +123,12 @@ export function buildQueue(
     const big = pool.filter((s) => s.v >= 1000);
     if (big.length) pool = big;
   }
+  // Breakouts in views order: the real breakouts (the top fifth of views vs the channel usual), then exactly by views
+  const byViews = breakouts && st.bk !== "score";
+  if (byViews) {
+    const strong = pool.filter((s) => s.o >= 0.8);
+    if (strong.length) pool = strong;
+  }
   const plain = st.tab === "newest" || st.tab === "top" || breakouts;
   const forYou = !plain && st.tab !== "trending";
   const score = (s: Short): number => {
@@ -135,8 +141,8 @@ export function buildQueue(
         return s.v;
       case "trending":
         return 0.65 * s.tr + 0.2 * fresh + 0.15 * s.e + fit(s) + Math.random() * 0.05;
-      case "popular": // Breakouts: views compared with what the channel usually gets
-        return s.o; // exactly by views compared with the channel's usual
+      case "popular": // Breakouts: views compared with what the channel usually gets (or, if you chose, by views)
+        return st.bk === "score" ? s.o : s.v;
       default: {
         const ch = ds.channels[s.ch];
         const aff = 0.5 + 0.5 * Math.tanh((st.affCh[ch.h] ?? 0) / 4 + (st.affCat[videoCats(s, st)[0] ?? "none"] ?? 0) / 8);
@@ -148,10 +154,10 @@ export function buildQueue(
 
   let scored = pool.map((s) => ({ s, k: score(s) })).sort((a, b) => b.k - a.k);
   // Most viewed / Newest the other way round (fewest views first, oldest first): a plain order, so it just flips
-  const flipped = st.rev && (st.tab === "top" || st.tab === "newest");
+  const flipped = (st.rev && (st.tab === "top" || st.tab === "newest")) || (breakouts && st.bk === "lo");
   if (flipped) scored.reverse();
   // carrying on from where you got to (Most viewed / Breakouts): everything up to that Short is left out
-  if (opts.after && !flipped && (st.tab === "top" || breakouts)) {
+  if (opts.after && !flipped && (st.tab === "top" || (breakouts && st.bk === "score"))) {
     const at = opts.after;
     const i = scored.findIndex((x) => x.s.id === at.id);
     scored = i >= 0 ? scored.slice(i + 1) : scored.filter((x) => x.k < at.k);
@@ -189,7 +195,7 @@ export function buildQueue(
   for (const x of scored) {
     if (ranked.length >= Math.max(400, n * 10)) break;
     const c = perCh.get(x.s.ch) ?? 0;
-    if (c >= (breakouts ? 3 : 8) && (!plain || breakouts)) continue;
+    if (!byViews && c >= (breakouts ? 3 : 8) && (!plain || breakouts)) continue;
     perCh.set(x.s.ch, c + 1);
     ranked.push(x.s);
     if (forYou && !why.has(x.s))

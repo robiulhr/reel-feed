@@ -38,6 +38,37 @@ describe("Most viewed and Newest the other way round", () => {
   });
 });
 
+describe("Breakouts in views order", () => {
+  const views = (bk: "score" | "hi" | "lo") => buildQueue(ds, { ...st, tab: "popular", bk }, opts(), 30).items.map((s) => s.v);
+  it("hi is most views first and lo is fewest views first, among the Shorts with 1,000 views or more", () => {
+    const hi = views("hi");
+    expect(hi.length).toBeGreaterThan(3);
+    expect(hi).toEqual([...hi].sort((a, b) => b - a));
+    const lo = views("lo");
+    expect(lo).toEqual([...lo].sort((a, b) => a - b));
+    expect(new Set(lo)).toEqual(new Set(hi)); // the same Shorts, the other way round
+    expect(Math.min(...hi)).toBeGreaterThanOrEqual(1000);
+    const picked = buildQueue(ds, { ...st, tab: "popular", bk: "hi" }, opts(), 30).items;
+    expect(picked.every((s) => s.o >= 0.8)).toBe(true); // only real breakouts (a top-fifth outlier)
+  });
+  it("the usual order (score) is unchanged and is not the views order", () => {
+    const score = buildQueue(ds, { ...st, tab: "popular", bk: "score" }, opts(), 30).items;
+    expect(score.map((s) => s.o)).toEqual([...score.map((s) => s.o)].sort((a, b) => b - a));
+  });
+  it("a saved setting is cleaned", () => {
+    expect(migrateLocal({}).bk).toBe("score");
+    expect(migrateLocal({ bk: "hi" } as never).bk).toBe("hi");
+    expect(migrateLocal({ bk: "sideways" } as never).bk).toBe("score");
+  });
+  it("the three Skip ahead numbers are kept only when they are whole numbers from 1 to 5000", () => {
+    expect(migrateLocal({}).skip).toEqual([25, 50, 100]);
+    expect(migrateLocal({ skip: [10, 200, 3000] } as never).skip).toEqual([10, 200, 3000]);
+    expect(migrateLocal({ skip: [0, 50, 100] } as never).skip).toEqual([25, 50, 100]);
+    expect(migrateLocal({ skip: [10, 20] } as never).skip).toEqual([25, 50, 100]);
+    expect(migrateLocal({ skip: [1.5, 50, 100] } as never).skip).toEqual([25, 50, 100]);
+  });
+});
+
 describe("ranking (buildQueue)", () => {
   it("returns the requested number of Shorts", () => {
     const { items } = buildQueue(ds, st, opts(), 10);

@@ -213,4 +213,43 @@ test.describe("Home: search at the end of the tabs row (phones)", () => {
       await expect.poll(async () => (await row()).join("|")).toBe(usual.join("|"));
     }
   });
+
+  test("Skip ahead jumps the Shorts row over 25, 50 or 100 Shorts, and the numbers can be changed", async ({ app: page }) => {
+    await closeTips(page);
+    await openHome(page);
+    const row = page.locator("#homeRow");
+    await expect(row.locator(".home-short").first()).toBeVisible();
+    await page.locator("#homeSkipBtn").click();
+    const bar = page.locator("#homeSkipBar");
+    await expect(bar.getByRole("button", { name: "+25" })).toBeVisible();
+    await expect(bar.getByRole("button", { name: "+50" })).toBeVisible();
+    await expect(bar.getByRole("button", { name: "+100" })).toBeVisible();
+    await bar.getByRole("button", { name: "+25" }).click();
+    await expect(page.locator("#toast")).toContainText(/Skipped 25|end of the row/);
+    expect(await row.evaluate((r) => r.scrollLeft)).toBeGreaterThan(0);
+    // change the first number to 7
+    await bar.getByRole("button", { name: "✎ Edit" }).click();
+    await bar.getByLabel("Skip button 1: how many Shorts").fill("7");
+    await bar.getByLabel("Skip button 1: how many Shorts").press("Enter");
+    await expect(bar.getByRole("button", { name: "+7", exact: true })).toBeVisible();
+    await page.reload();
+    await page.locator("#homeSkipBtn").click();
+    await expect(page.locator("#homeSkipBar").getByRole("button", { name: "+7", exact: true })).toBeVisible(); // kept on this device
+  });
+
+  test("Breakouts: ⇅ cycles breakout score, most views and fewest views", async ({ app: page }) => {
+    await closeTips(page);
+    await openHome(page);
+    await page.locator("#sortChip").click();
+    await page.locator("#sortMenu").getByRole("button", { name: "Breakouts" }).click();
+    const rev = page.locator("#homeRev");
+    await expect(rev).toBeVisible();
+    await expect(rev).toHaveText(/Breakout score/);
+    await rev.click();
+    await expect(rev).toHaveText(/Most views first/);
+    await rev.click();
+    await expect(rev).toHaveText(/Fewest views first/);
+    await rev.click();
+    await expect(rev).toHaveText(/Breakout score/);
+  });
 });

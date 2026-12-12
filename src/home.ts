@@ -43,13 +43,14 @@ export function setOpenOn(v: OpenOn) {
 }
 
 const ROW_SIZE = 24; // Shorts shown in the row at first; the next ones are added as you scroll it sideways
-const ROW_MAX = 240; // how many Shorts the row can grow to
+const ROW_MAX = 240; // how many Shorts the row is filled with at a time; when you reach its end, the next 240 are picked (it never stops until the whole library under your filters has been shown)
 const LONG_PAGE = 30;
 
 let longDs: Dataset | null = null;
 let longState: "idle" | "loading" | "none" | "ready" = "idle";
 let rowItems: Short[] = [];
 let rowShown = ROW_SIZE;
+let rowDone = false; // the whole library under the filters is already in the row
 const rowNow = () => rowItems.slice(0, rowShown); // what the row shows now (Play all and More like this use this)
 let longItems: Short[] = [];
 let longShown = LONG_PAGE;
@@ -122,6 +123,7 @@ const filtersKey = () =>
   [
     state.tab,
     state.rev,
+    state.bk,
     state.win,
     state.minV,
     state.maxV,
@@ -142,7 +144,7 @@ const placeNow = () => {
   return r && r.n >= 3 ? r : undefined;
 };
 
-function pick(ds: Dataset, n: number, carryOn = false): Short[] {
+function pick(ds: Dataset, n: number, carryOn = false, exclude?: Set<string>): Short[] {
   if (!ds.videos.length) return [];
   const at = carryOn ? placeNow() : undefined;
   const after = at ? { id: at.id, k: at.k } : undefined;
@@ -156,9 +158,10 @@ function pick(ds: Dataset, n: number, carryOn = false): Short[] {
       const i = all.findIndex((s) => s.id === after.id);
       all = i >= 0 ? all.slice(i + 1) : all.filter((s) => key(s) < after.k);
     }
+    if (exclude) all = all.filter((s) => !exclude.has(s.id));
     return all.slice(0, n);
   }
-  return buildQueue(ds, state, { prevVisit: state.prevVisit, exclude: new Set(), after }, n).items;
+  return buildQueue(ds, state, { prevVisit: state.prevVisit, exclude: exclude ?? new Set(), after }, n).items;
 }
 
 /**
@@ -173,6 +176,7 @@ function recompute(): { row: boolean; long: boolean } {
   if (out.row) {
     rowKey = rk;
     rowItems = pick(feed.ds, ROW_MAX, true);
+    rowDone = false;
     const at = placeNow();
     if (at && rowItems.length) resumeNote(at.n, "Shorts row: ");
     rowShown = ROW_SIZE;
@@ -251,27 +255,59 @@ function drawRow() {
   watchRowEnd();
 }
 
+/** More Shorts for the end of the row: the next batch after the ones already in it. False when there are no more. */
+function growRow(): boolean {
+  if (rowDone) return false;
+  const have = new Set(rowItems.map((s) => s.id));
+  const more = pick(feed.ds, ROW_MAX, true, have).filter((s) => !have.has(s.id));
+  if (!more.length) {
+    rowDone = true;
+    return false;
+  }
+  rowItems.push(...more);
+  return true;
+}
+
+/** Adds cards to the row up to number `to` (and more Shorts to pick from when the end is near). */
+function appendRow(to: number) {
+  rowObs?.disconnect();
+  els.homeRow.querySelector(".home-row-end")?.remove();
+  while (rowItems.length < to && growRow());
+  const from = rowShown;
+  rowShown = Math.min(to, rowItems.length);
+  if (rowShown > from) els.homeRow.append(...rowItems.slice(from, rowShown).map((x, k) => shortCard(x, from + k)));
+  watchRowEnd();
+  arrows();
+}
+
 /** The Shorts row grows by itself: when you near its right end, the next Shorts are added (like the long list below). */
 let rowObs: IntersectionObserver | null = null;
 function watchRowEnd() {
-  if (rowItems.length <= rowShown) return;
+  if (rowDone && rowItems.length <= rowShown) return;
   const end = el("div", "home-row-end");
   end.setAttribute("aria-hidden", "true");
   els.homeRow.append(end);
   rowObs = new IntersectionObserver(
     (hits) => {
-      if (!hits.some((h) => h.isIntersecting)) return;
-      rowObs?.disconnect();
-      end.remove();
-      const from = rowShown;
-      rowShown += ROW_SIZE;
-      els.homeRow.append(...rowItems.slice(from, rowShown).map((x, k) => shortCard(x, from + k)));
-      watchRowEnd();
-      arrows();
+      if (hits.some((h) => h.isIntersecting)) appendRow(rowShown + ROW_SIZE);
     },
     { root: els.homeRow, rootMargin: "0px 500px 0px 0px" },
   );
   rowObs.observe(end);
+}
+
+/** "Skip ahead": jumps the row over `n` Shorts from where it is scrolled to now. */
+function skipAhead(n: number) {
+  const row = els.homeRow;
+  const cards = row.querySelectorAll<HTMLElement>(".home-short");
+  if (cards.length < 2) return;
+  const step = cards[1].offsetLeft - cards[0].offsetLeft || 1;
+  const target = Math.round(row.scrollLeft / step) + n;
+  if (rowShown <= target) appendRow(target + ROW_SIZE);
+  const all = row.querySelectorAll<HTMLElement>(".home-short");
+  const at = Math.min(target, all.length - 1);
+  row.scrollTo({ left: all[at].offsetLeft - cards[0].offsetLeft, behavior: "auto" });
+  toast(at < target ? "That's the end of the row" : `Skipped ${n} Shorts`);
 }
 
 /** Long videos you started and did not finish (the places kept on this device), the latest first. */
@@ -516,6 +552,7 @@ export function initHome() {
     fromHome = true;
     playList("Home", rowNow(), 0);
   };
+  els.homeSkipBtn.onclick = () => void import("./skipahead").then((m) => m.toggleSkipBar(els.homeSkipBar, els.homeSkipBtn, skipAhead));
   els.homeBtn.onclick = () => {
     go({ k: "home" });
     showHome();

@@ -671,15 +671,26 @@ export function renderControls() {
   els.sortLabel.textContent = cur?.textContent ?? "For You"; // phones show the order as one chip
   // Most viewed / Breakouts carry on from where you got to: the button to go back to #1 is there only on those two
   els.firstBtn.hidden = els.homeFirst.hidden = !resumable(state);
-  // Most viewed and Newest can be turned round (fewest views first, oldest first)
-  const flippable = state.tab === "top" || state.tab === "newest";
-  const how = state.tab === "top" ? (state.rev ? "Fewest views first" : "Most views first") : state.rev ? "Oldest first" : "Newest first";
+  // Most viewed and Newest can be turned round (fewest views first, oldest first); Breakouts can be put in views order
+  const breakouts = state.tab === "popular";
+  const flippable = state.tab === "top" || state.tab === "newest" || breakouts;
+  const how = breakouts
+    ? { score: "Breakout score", hi: "Most views first", lo: "Fewest views first" }[state.bk]
+    : state.tab === "top"
+      ? state.rev
+        ? "Fewest views first"
+        : "Most views first"
+      : state.rev
+        ? "Oldest first"
+        : "Newest first";
+  const turned = breakouts ? state.bk !== "score" : state.rev;
+  const tip = breakouts ? "Tap to change: breakout score, most views, fewest views" : "Tap to reverse";
   for (const b of [els.revBtn, els.homeRev]) {
     b.hidden = !flippable;
-    b.classList.toggle("on", state.rev);
-    b.setAttribute("aria-pressed", String(state.rev));
-    b.setAttribute("aria-label", `Order: ${how}. Tap to reverse`);
-    b.title = `${how}. Tap to reverse`;
+    b.classList.toggle("on", turned);
+    b.setAttribute("aria-pressed", String(turned));
+    b.setAttribute("aria-label", `Order: ${how}. ${tip}`);
+    b.title = `${how}. ${tip}`;
   }
   els.homeRev.textContent = `⇅ ${how}`;
   renderFilterBar();
@@ -690,7 +701,8 @@ function bindTopBar() {
   els.tabs.setAttribute("aria-label", "Feed");
   els.firstBtn.onclick = els.homeFirst.onclick = () => backToFirst();
   els.revBtn.onclick = els.homeRev.onclick = () => {
-    state.rev = !state.rev;
+    if (state.tab === "popular") state.bk = state.bk === "score" ? "hi" : state.bk === "hi" ? "lo" : "score";
+    else state.rev = !state.rev;
     persist();
     renderControls();
     resetFeed();
@@ -704,6 +716,7 @@ function bindTopBar() {
     }
     state.tab = tab;
     state.rev = false; // each order starts the usual way round
+    state.bk = "score";
     persist();
     renderControls();
     resetFeed();
