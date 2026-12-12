@@ -7,7 +7,7 @@ import { persist, state } from "./store";
 
 const MAX = 5000;
 
-/** Opens or closes the bar of skip buttons under the Shorts header. `go(n)` does the jump. */
+/** Opens or closes the bar of skip buttons under the Shorts header. `go(n)` does the jump (n below zero: back). */
 export function toggleSkipBar(bar: HTMLElement, opener: HTMLButtonElement, go: (n: number) => void) {
   if (!bar.hidden) {
     bar.hidden = true;
@@ -17,10 +17,16 @@ export function toggleSkipBar(bar: HTMLElement, opener: HTMLButtonElement, go: (
   let editing = false;
   const draw = () => {
     bar.replaceChildren();
-    bar.append(el("span", "home-skip-l", "Skip ahead"));
+    bar.append(el("span", "home-skip-l", "Skip"));
     state.skip.forEach((n, i) => {
       if (!editing) {
-        bar.append(btn(`+${n}`, () => go(n), "home-more"));
+        // each number is a pair: back and forward
+        const pair = el("span", "home-skip-pair");
+        pair.append(
+          btn(`−${n}`, () => go(-n), "home-more"),
+          btn(`+${n}`, () => go(n), "home-more"),
+        );
+        bar.append(pair);
         return;
       }
       const f = el("input", "home-skip-in");

@@ -296,18 +296,28 @@ function watchRowEnd() {
   rowObs.observe(end);
 }
 
-/** "Skip ahead": jumps the row over `n` Shorts from where it is scrolled to now. */
+/** "Skip ahead": jumps the row `n` Shorts forward (a negative `n`: back) from where it is scrolled to now. */
 function skipAhead(n: number) {
   const row = els.homeRow;
   const cards = row.querySelectorAll<HTMLElement>(".home-short");
   if (cards.length < 2) return;
   const step = cards[1].offsetLeft - cards[0].offsetLeft || 1;
-  const target = Math.round(row.scrollLeft / step) + n;
+  const want = Math.round(row.scrollLeft / step) + n;
+  const target = Math.max(0, want);
   if (rowShown <= target) appendRow(target + ROW_SIZE);
   const all = row.querySelectorAll<HTMLElement>(".home-short");
   const at = Math.min(target, all.length - 1);
   row.scrollTo({ left: all[at].offsetLeft - cards[0].offsetLeft, behavior: "auto" });
-  toast(at < target ? "That's the end of the row" : `Skipped ${n} Shorts`);
+  const stop = n > 0 ? at < target : want < 0; // ran into the end / the start of the row
+  toast(
+    stop
+      ? n > 0
+        ? "That's the end of the row"
+        : "Back at the start of the row"
+      : n > 0
+        ? `Skipped ${n} Shorts`
+        : `Went back ${-n} Shorts`,
+  );
 }
 
 /** Long videos you started and did not finish (the places kept on this device), the latest first. */

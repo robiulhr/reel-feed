@@ -5482,6 +5482,10 @@ a.hl-ch:hover {
 .home-skip[hidden] {
   display: none;
 }
+.home-skip-pair {
+  display: inline-flex;
+  gap: 4px;
+}
 .home-skip-l {
   font-size: 13px;
   opacity: 0.7;

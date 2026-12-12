@@ -226,7 +226,13 @@ test.describe("Home: search at the end of the tabs row (phones)", () => {
     await expect(bar.getByRole("button", { name: "+100" })).toBeVisible();
     await bar.getByRole("button", { name: "+25" }).click();
     await expect(page.locator("#toast")).toContainText(/Skipped 25|end of the row/);
-    expect(await row.evaluate((r) => r.scrollLeft)).toBeGreaterThan(0);
+    const forward = await row.evaluate((r) => r.scrollLeft);
+    expect(forward).toBeGreaterThan(0);
+    await bar.getByRole("button", { name: "−25" }).click(); // and back the other way
+    await expect.poll(() => row.evaluate((r) => r.scrollLeft)).toBeLessThan(forward);
+    await bar.getByRole("button", { name: "−100" }).click(); // further back than the start: stops at the start
+    await expect(page.locator("#toast")).toContainText("Back at the start");
+    expect(await row.evaluate((r) => r.scrollLeft)).toBeLessThan(5);
     // change the first number to 7
     await bar.getByRole("button", { name: "✎ Edit" }).click();
     await bar.getByLabel("Skip button 1: how many Shorts").fill("7");
