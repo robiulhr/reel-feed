@@ -48,6 +48,11 @@ export const ANIMREF_MORE = [
   "@PriyanshuRax",
   "@GyanInfinet",
   "@ai_withsanskar",
+  "@ashishrastogi8340",
+  "@Business.Heroes",
+  "@Money_Thesis",
+  "@BenOnBrands",
+  "@talkswithrochit",
 ];
 
 /** Topics that already say "brand / marketing / sales" (the app's own sorting of a video, when it was not just a guess). */
