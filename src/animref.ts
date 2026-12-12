@@ -164,9 +164,17 @@ export async function loadRef(base: string): Promise<boolean> {
 }
 
 /** The test for the Animated Video References feed, or undefined when it should show everything. */
-export function refFilter(): ((s: Pick<Short, "id" | "t" | "g">, cats: readonly CatId[]) => boolean) | undefined {
-  const m = refMode();
-  const rg = refRegion();
+export const refFilter = () => refTest(refMode(), refRegion());
+
+/** Is this channel one of the Animated Video References channels (the ones whose videos were judged)? */
+let refHandles: Set<string> | undefined;
+export const isRefChannel = (handle: string): boolean => {
+  refHandles ??= new Set([...ANIMREF_CHANNELS, ...ANIMREF_MORE].map((h) => h.toLowerCase()));
+  return refHandles.has(handle.toLowerCase());
+};
+
+/** The same test for a mode and region of your choice (a channel page uses its own mode). */
+export function refTest(m: RefMode, rg: RefRegion): ((s: Pick<Short, "id" | "t" | "g">, cats: readonly CatId[]) => boolean) | undefined {
   if (!m && !rg) return undefined;
   return (s, cats) => {
     if (!data) return m === 0 || isBrandRef(s, cats); // not loaded yet: the word list

@@ -10,6 +10,7 @@ import { type CatId, catInfo, catLabel, detectLang, normCats } from "./categorie
 import { catSummary, pickCategories } from "./catpicker";
 import { addFromInfo, editChannelCats, lastChangeError, listStatus, mixText, removeByHandle, restoreByHandle } from "./channels";
 import { COST, confirmCost, noteSpend, spendToast } from "./quota";
+import { isRefChannel, MODE_LABEL, nextMode, type RefMode, refTest } from "./animref";
 import { videoCats } from "./rank";
 import { act, state } from "./store";
 import * as sync from "./sync";
@@ -55,7 +56,7 @@ const previews = new Map<string, PreviewResponse>(); // this session
 let sortPref: Sort = "newest";
 let revPref = false; // the sort the other way round (oldest first, fewest views first…)
 /** Category + time range picked on the channel page (reset when you open another channel). */
-const pageFilter = { handle: "", cat: "" as CatId | "", days: 0, q: "" };
+const pageFilter = { handle: "", cat: "" as CatId | "", days: 0, q: "", brand: 0 as RefMode };
 /** Does the title have every word you typed (in any script, anywhere in a word)? */
 export const titleHas = (title: string, q: string) => {
   const low = title.toLowerCase();
@@ -487,7 +488,7 @@ export function openChannel(app: AppApi, target: { chIndex?: number; info?: Exte
         kinds.append(b);
       }
       body.append(kinds);
-      if (pageFilter.handle !== info.handle) Object.assign(pageFilter, { handle: info.handle, cat: "", days: 0, q: "" });
+      if (pageFilter.handle !== info.handle) Object.assign(pageFilter, { handle: info.handle, cat: "", days: 0, q: "", brand: 0 });
       if (kind.k === "videos") return drawVideos(app, body, info);
 
       // ---- Shorts
@@ -542,7 +543,7 @@ export function openChannel(app: AppApi, target: { chIndex?: number; info?: Exte
       }
 
       // ---- filters: category (only ones this channel has) + time range
-      if (pageFilter.handle !== info.handle) Object.assign(pageFilter, { handle: info.handle, cat: "", days: 0, q: "" });
+      if (pageFilter.handle !== info.handle) Object.assign(pageFilter, { handle: info.handle, cat: "", days: 0, q: "", brand: 0 });
       const counts = new Map<CatId, number>();
       for (const s of items) for (const c of videoCats(s, state)) counts.set(c, (counts.get(c) ?? 0) + 1);
       const catsHere = [...counts].filter(([, n]) => n >= 2).sort((a, b) => b[1] - a[1]);
@@ -579,6 +580,21 @@ export function openChannel(app: AppApi, target: { chIndex?: number; info?: Exte
         reopen(sort);
       };
       filters.append(period);
+      // a channel whose videos were judged for the Animated Video References: show only its brand / marketing ones
+      if (isRefChannel(info.handle)) {
+        const on = pageFilter.brand !== 0;
+        const b = btn(
+          MODE_LABEL[pageFilter.brand],
+          () => {
+            pageFilter.brand = nextMode(pageFilter.brand);
+            reopen(sort);
+          },
+          `chip${on ? " on" : ""}`,
+        );
+        b.setAttribute("aria-pressed", String(on));
+        b.title = "Judged by hand. Tap to change: brand & marketing, + business, all videos";
+        filters.append(b);
+      }
       if (chipRow) filters.append(chipRow);
       const results = el("div");
       body.append(
@@ -587,10 +603,12 @@ export function openChannel(app: AppApi, target: { chIndex?: number; info?: Exte
         results,
       );
       const now = Date.now() / 1000;
+      const brandTest = isRefChannel(info.handle) ? refTest(pageFilter.brand, "") : undefined;
       const drawResults = () => {
         results.replaceChildren();
         const shown = items.filter(
           (s) =>
+            (!brandTest || brandTest(s, videoCats(s, state))) &&
             (!pageFilter.cat || videoCats(s, state).includes(pageFilter.cat)) &&
             (!pageFilter.days || now - s.p <= pageFilter.days * 86400) &&
             (!pageFilter.q.trim() || titleHas(s.t, pageFilter.q)),
@@ -634,6 +652,14 @@ export function openChannel(app: AppApi, target: { chIndex?: number; info?: Exte
         const play = (i: number) => app.playList(`${info.name} · ${what}`, list, i, () => reopen(sort));
         tabs.append(btn("▶ Play all", () => play(0), "btn sm primary cp-playall"));
         results.append(tabs);
+        if (brandTest)
+          results.append(
+            el(
+              "p",
+              "ch-note",
+              `${list.length} of ${items.length} Shorts are about brands, marketing and business (judged by hand and by a small model)`,
+            ),
+          );
         if (pageFilter.q.trim())
           results.append(el("p", "ch-note", `${list.length} of ${items.length} Shorts match “${pageFilter.q.trim()}”`));
         if (sort === "gems")

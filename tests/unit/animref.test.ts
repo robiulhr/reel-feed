@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { ANIMREF_ID, isBrandRef, loadRef, setRefMode, setRefRegion } from "../../src/animref";
+import { ANIMREF_ID, isBrandRef, isRefChannel, loadRef, refTest, setRefMode, setRefRegion } from "../../src/animref";
 import { feedFilter } from "../../src/rank";
 import type { Dataset, Short } from "../../src/types";
 
@@ -87,6 +87,21 @@ describe("Animated Video References", () => {
     expect(ids()).toEqual(["e"]); // no country
     setRefRegion("");
     vi.unstubAllGlobals();
+  });
+});
+
+describe("Animated Video References on a channel page", () => {
+  it("only the channels whose videos were judged get the brand chip (handle case does not matter)", () => {
+    expect(isRefChannel("@zackdfilms")).toBe(true);
+    expect(isRefChannel("@ZackDFilms")).toBe(true);
+    expect(isRefChannel("@Afrozz06")).toBe(true);
+    expect(isRefChannel("@alpha")).toBe(false);
+  });
+  it("a page can pick its own mode: all videos is no test, brand & marketing keeps the brand ones", () => {
+    expect(refTest(0, "")).toBeUndefined();
+    const only = refTest(1, "")!;
+    expect(only(v("a", "How Nike won"), ["facts"])).toBe(true);
+    expect(only(v("x", "The deepest hole"), ["facts"])).toBe(false);
   });
 });
 
