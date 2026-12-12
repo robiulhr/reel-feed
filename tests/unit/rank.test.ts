@@ -64,6 +64,13 @@ describe("Breakouts in views order", () => {
     const usual = buildQueue(ds, { ...st, tab: "popular", bkGroup: false }, opts(), 30).items;
     expect(items[0].ch).toBe(usual[0].ch); // the channel of the best Short still comes first
   });
+  it("by channel in views order: still at most 5 per channel, so one big channel cannot fill the whole list", () => {
+    const big = { ...ds, videos: ds.videos.map((s, i) => (i < 20 ? { ...s, ch: 1, o: 0.95, v: 5000 + i } : s)) };
+    for (const bk of ["hi", "lo"] as const) {
+      const items = buildQueue(big, { ...st, tab: "popular", bk, bkGroup: true }, opts(), 30).items;
+      for (const ch of new Set(items.map((s) => s.ch))) expect(items.filter((s) => s.ch === ch).length).toBeLessThanOrEqual(5);
+    }
+  });
   it("a saved setting is cleaned", () => {
     expect(migrateLocal({}).bkGroup).toBe(false);
     expect(migrateLocal({ bkGroup: "yes" } as never).bkGroup).toBe(false);

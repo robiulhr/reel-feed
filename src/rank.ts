@@ -196,7 +196,7 @@ export function buildQueue(
   for (const x of scored) {
     if (ranked.length >= Math.max(400, n * 10)) break;
     const c = perCh.get(x.s.ch) ?? 0;
-    if (!byViews && c >= (grouped ? 5 : breakouts ? 3 : 8) && (!plain || breakouts)) continue;
+    if ((!byViews || grouped) && c >= (grouped ? 5 : breakouts ? 3 : 8) && (!plain || breakouts)) continue;
     perCh.set(x.s.ch, c + 1);
     ranked.push(x.s);
     if (forYou && !why.has(x.s))
