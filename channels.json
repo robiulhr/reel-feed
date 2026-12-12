@@ -383,5 +383,6 @@
   {"name":"Business Heroes","handle":"@Business.Heroes","cats":["marketing","stories","facts"],"all":true},
   {"name":"Money Thesis","handle":"@Money_Thesis","cats":["marketing","stories","facts"],"all":true},
   {"name":"Ben On Brands","handle":"@BenOnBrands","cats":["marketing","stories","facts"],"all":true},
-  {"name":"Talks With Rochit","handle":"@talkswithrochit","cats":["marketing","stories","facts"],"all":true}
+  {"name":"Talks With Rochit","handle":"@talkswithrochit","cats":["marketing","stories","facts"],"all":true},
+  {"name":"Yatin Kathuria","handle":"@GrowWithYatin","cats":["marketing","stories","facts"],"all":true}
 ]
