@@ -384,5 +384,8 @@
   {"name":"Money Thesis","handle":"@Money_Thesis","cats":["marketing","stories","facts"],"all":true},
   {"name":"Ben On Brands","handle":"@BenOnBrands","cats":["marketing","stories","facts"],"all":true},
   {"name":"Talks With Rochit","handle":"@talkswithrochit","cats":["marketing","stories","facts"],"all":true},
-  {"name":"Yatin Kathuria","handle":"@GrowWithYatin","cats":["marketing","stories","facts"],"all":true}
+  {"name":"Yatin Kathuria","handle":"@GrowWithYatin","cats":["marketing","stories","facts"],"all":true},
+  {"name":"Afrozz | Business Stories","handle":"@Afrozz06","cats":["marketing","stories","facts"],"all":true},
+  {"name":"Reality of revenue","handle":"@Realityofrevenue","cats":["marketing","stories","facts"],"all":true},
+  {"name":"Askran Goyal","handle":"@Askran_Goyal","cats":["marketing","stories","facts"],"all":true}
 ]
