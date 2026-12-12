@@ -33,6 +33,8 @@ export const els = {
   firstBtn: $<HTMLButtonElement>("firstBtn"),
   revBtn: $<HTMLButtonElement>("revBtn"),
   homeRev: $<HTMLButtonElement>("homeRev"),
+  homeGroup: $<HTMLButtonElement>("homeGroup"),
+  groupBtn: $<HTMLButtonElement>("groupBtn"),
   homeFirst: $<HTMLButtonElement>("homeFirst"),
   menuBtn: $<HTMLButtonElement>("menuBtn"),
   muteBtn: $<HTMLButtonElement>("muteBtn"),

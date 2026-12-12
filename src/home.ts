@@ -124,6 +124,7 @@ const filtersKey = () =>
     state.tab,
     state.rev,
     state.bk,
+    state.bkGroup,
     state.win,
     state.minV,
     state.maxV,
@@ -243,6 +244,25 @@ function longCard(s: Short, open: () => void = () => openLong(s, longItems)): HT
 
 const note = (text: string) => el("p", "home-note", text);
 
+/** The cards for Shorts `from` to `to` of the row; with Breakouts "by channel", a small label starts each channel's block. */
+function cardsOf(from: number, to: number): HTMLElement[] {
+  const block = state.tab === "popular" && state.bkGroup;
+  const out: HTMLElement[] = [];
+  for (let i = from; i < to && i < rowItems.length; i++) {
+    const s = rowItems[i];
+    if (block && (i === 0 || rowItems[i - 1].ch !== s.ch)) {
+      let n = 0;
+      while (rowItems[i + n]?.ch === s.ch) n++;
+      const name = feed.ds.channels[s.ch]?.n ?? "";
+      const sep = el("span", "home-sep", `${name} · ${n}`);
+      sep.setAttribute("role", "presentation");
+      out.push(sep);
+    }
+    out.push(shortCard(s, i));
+  }
+  return out;
+}
+
 function drawRow() {
   if (!rowItems.length) {
     els.homeRow.replaceChildren(note(feed.ds.videos.length ? "No Shorts match these filters." : "Loading Shorts…"));
@@ -251,7 +271,7 @@ function drawRow() {
   }
   els.homeSeeAll.hidden = false;
   rowObs?.disconnect();
-  els.homeRow.replaceChildren(...rowNow().map(shortCard));
+  els.homeRow.replaceChildren(...cardsOf(0, rowShown));
   watchRowEnd();
 }
 
@@ -275,7 +295,7 @@ function appendRow(to: number) {
   while (rowItems.length < to && growRow());
   const from = rowShown;
   rowShown = Math.min(to, rowItems.length);
-  if (rowShown > from) els.homeRow.append(...rowItems.slice(from, rowShown).map((x, k) => shortCard(x, from + k)));
+  if (rowShown > from) els.homeRow.append(...cardsOf(from, rowShown));
   watchRowEnd();
   arrows();
 }
@@ -301,8 +321,11 @@ function skipAhead(n: number) {
   const row = els.homeRow;
   const cards = row.querySelectorAll<HTMLElement>(".home-short");
   if (cards.length < 2) return;
-  const step = cards[1].offsetLeft - cards[0].offsetLeft || 1;
-  const want = Math.round(row.scrollLeft / step) + n;
+  // where the row is now: the first Short at or after the left edge (labels between channel blocks are not counted)
+  const base = cards[0].offsetLeft;
+  let cur = 0;
+  while (cur < cards.length - 1 && cards[cur].offsetLeft - base + 4 < row.scrollLeft) cur++;
+  const want = cur + n;
   const target = Math.max(0, want);
   if (rowShown <= target) appendRow(target + ROW_SIZE);
   const all = row.querySelectorAll<HTMLElement>(".home-short");

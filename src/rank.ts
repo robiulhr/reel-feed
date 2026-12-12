@@ -125,6 +125,7 @@ export function buildQueue(
   }
   // Breakouts in views order: the real breakouts (the top fifth of views vs the channel usual), then exactly by views
   const byViews = breakouts && st.bk !== "score";
+  const grouped = breakouts && st.bkGroup; // Breakouts in blocks: a channel's breakouts together
   if (byViews) {
     const strong = pool.filter((s) => s.o >= 0.8);
     if (strong.length) pool = strong;
@@ -195,7 +196,7 @@ export function buildQueue(
   for (const x of scored) {
     if (ranked.length >= Math.max(400, n * 10)) break;
     const c = perCh.get(x.s.ch) ?? 0;
-    if (!byViews && c >= (breakouts ? 3 : 8) && (!plain || breakouts)) continue;
+    if (!byViews && c >= (grouped ? 5 : breakouts ? 3 : 8) && (!plain || breakouts)) continue;
     perCh.set(x.s.ch, c + 1);
     ranked.push(x.s);
     if (forYou && !why.has(x.s))
@@ -206,6 +207,12 @@ export function buildQueue(
   }
 
   // Most viewed and Newest are plain orders: exactly by views / by date. Mixing channels would break them (Home already keeps them exact).
+  // grouped: the channels in the order of their best Short, each with its own Shorts one after another
+  if (grouped) {
+    const by = new Map<number, Short[]>();
+    for (const s of ranked) by.set(s.ch, [...(by.get(s.ch) ?? []), s]);
+    ranked.splice(0, ranked.length, ...[...by.values()].flat());
+  }
   const items = plain ? ranked.slice(0, n) : diversify(ranked, n, opts.lastCh);
 
   // about 1 in 5: a good Short of a channel you have hardly seen, so the feed keeps widening

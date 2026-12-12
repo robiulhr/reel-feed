@@ -212,6 +212,7 @@ export interface DevicePrefs {
   win: Win;
   rev: boolean; // Most viewed / Newest the other way round (fewest views first, oldest first)
   bk: "score" | "hi" | "lo"; // Breakouts order: by breakout score (the usual), most views first, or fewest views first
+  bkGroup: boolean; // Breakouts shown in blocks, one channel after another
   skip: number[]; // the three "Skip ahead" buttons on Home (how many Shorts each jumps over)
   minV: number; // fewest views a Short must have (0 = any)
   maxV: number; // most views a Short may have (0 = no limit), so a range like 50K–100K can be picked
@@ -314,6 +315,7 @@ const defaults = (): State => ({
   win: "all",
   rev: false,
   bk: "score",
+  bkGroup: false,
   skip: [25, 50, 100],
   minV: 0,
   maxV: 0,
@@ -409,6 +411,7 @@ export function migrateLocal(raw: Partial<State> & Record<string, unknown>): Sta
   }
   s.maxV = s.maxV ?? 0;
   s.rev = s.rev === true;
+  s.bkGroup = s.bkGroup === true;
   if (!["score", "hi", "lo"].includes(s.bk)) s.bk = "score";
   s.skip =
     Array.isArray(s.skip) && s.skip.length === 3 && s.skip.every((n) => Number.isInteger(n) && n >= 1 && n <= 5000)

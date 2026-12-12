@@ -243,6 +243,22 @@ test.describe("Home: search at the end of the tabs row (phones)", () => {
     await expect(page.locator("#homeSkipBar").getByRole("button", { name: "+7", exact: true })).toBeVisible(); // kept on this device
   });
 
+  test("Breakouts: ▦ By channel puts each channel's Shorts in a block with its name, and only on Breakouts", async ({ app: page }) => {
+    await closeTips(page);
+    await openHome(page);
+    const group = page.locator("#homeGroup");
+    await expect(group).toBeHidden(); // For You has no such button
+    await page.locator("#sortChip").click();
+    await page.locator("#sortMenu").getByRole("button", { name: "Breakouts" }).click();
+    await expect(group).toBeVisible();
+    await expect(page.locator("#homeRow .home-sep")).toHaveCount(0); // off by default
+    await group.click();
+    await expect(group).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator("#homeRow .home-sep").first()).toContainText("·");
+    await group.click(); // and back to the usual mix
+    await expect(page.locator("#homeRow .home-sep")).toHaveCount(0);
+  });
+
   test("Breakouts: ⇅ cycles breakout score, most views and fewest views", async ({ app: page }) => {
     await closeTips(page);
     await openHome(page);

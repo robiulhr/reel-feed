@@ -692,6 +692,15 @@ export function renderControls() {
     b.setAttribute("aria-label", `Order: ${how}. ${tip}`);
     b.title = `${how}. ${tip}`;
   }
+  // Breakouts can also be shown in blocks, one channel after another
+  for (const b of [els.groupBtn, els.homeGroup]) {
+    b.hidden = !breakouts;
+    b.classList.toggle("on", state.bkGroup);
+    b.setAttribute("aria-pressed", String(state.bkGroup));
+    const tip = state.bkGroup ? "By channel: on. Tap for the usual mix" : "By channel: off. Tap to show one channel after another";
+    b.title = tip;
+    b.setAttribute("aria-label", tip);
+  }
   els.homeRev.textContent = `⇅ ${how}`;
   renderFilterBar();
 }
@@ -703,6 +712,12 @@ function bindTopBar() {
   els.revBtn.onclick = els.homeRev.onclick = () => {
     if (state.tab === "popular") state.bk = state.bk === "score" ? "hi" : state.bk === "hi" ? "lo" : "score";
     else state.rev = !state.rev;
+    persist();
+    renderControls();
+    resetFeed();
+  };
+  els.groupBtn.onclick = els.homeGroup.onclick = () => {
+    state.bkGroup = !state.bkGroup;
     persist();
     renderControls();
     resetFeed();

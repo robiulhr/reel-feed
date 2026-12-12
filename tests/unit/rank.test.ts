@@ -55,7 +55,19 @@ describe("Breakouts in views order", () => {
     const score = buildQueue(ds, { ...st, tab: "popular", bk: "score" }, opts(), 30).items;
     expect(score.map((s) => s.o)).toEqual([...score.map((s) => s.o)].sort((a, b) => b - a));
   });
+  it("by channel: each channel's Shorts come one after another (at most 5), channels in the order of their best Short", () => {
+    const items = buildQueue(ds, { ...st, tab: "popular", bkGroup: true }, opts(), 30).items;
+    const seenCh: number[] = [];
+    for (const s of items) if (seenCh.at(-1) !== s.ch) seenCh.push(s.ch);
+    expect(new Set(seenCh).size).toBe(seenCh.length); // no channel starts a second block
+    for (const ch of seenCh) expect(items.filter((s) => s.ch === ch).length).toBeLessThanOrEqual(5);
+    const usual = buildQueue(ds, { ...st, tab: "popular", bkGroup: false }, opts(), 30).items;
+    expect(items[0].ch).toBe(usual[0].ch); // the channel of the best Short still comes first
+  });
   it("a saved setting is cleaned", () => {
+    expect(migrateLocal({}).bkGroup).toBe(false);
+    expect(migrateLocal({ bkGroup: "yes" } as never).bkGroup).toBe(false);
+    expect(migrateLocal({ bkGroup: true } as never).bkGroup).toBe(true);
     expect(migrateLocal({}).bk).toBe("score");
     expect(migrateLocal({ bk: "hi" } as never).bk).toBe("hi");
     expect(migrateLocal({ bk: "sideways" } as never).bk).toBe("score");

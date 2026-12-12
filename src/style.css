@@ -5504,3 +5504,23 @@ a.hl-ch:hover {
   content-visibility: auto;
   contain-intrinsic-size: auto 118px auto 250px;
 }
+
+/* Breakouts "by channel": a label that starts each channel's block in the Shorts row */
+.home-sep {
+  flex: none;
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  max-height: 210px;
+  padding: 8px 6px;
+  border-radius: 10px;
+  background: var(--chip);
+  font-size: 12px;
+  font-weight: 600;
+  writing-mode: vertical-rl;
+  text-orientation: mixed;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  scroll-snap-align: start;
+}
