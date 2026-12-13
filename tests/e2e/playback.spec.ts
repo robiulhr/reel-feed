@@ -233,5 +233,16 @@ test.describe("Animated Video References", () => {
     await expect(page.locator('#chips button[data-region="1"]')).toHaveText("🇮🇳 India");
     await page.locator('#chips button[data-region="1"]').click();
     await expect(page.locator('#chips button[data-region="1"]')).toHaveText("🇧🇩 Bangladesh");
+    // the format switch: how the channels make their videos
+    const format = page.locator('#chips button[data-format="1"]');
+    await expect(format).toHaveText("🎞️ All formats");
+    await format.click();
+    await expect(page.locator('#chips button[data-format="1"]')).toHaveText("✏️ Animated");
+    await page.locator('#chips button[data-format="1"]').click();
+    await expect(page.locator('#chips button[data-format="1"]')).toHaveText("🗣️ Talking head");
+    await page.locator('#chips button[data-format="1"]').click();
+    await expect(page.locator('#chips button[data-format="1"]')).toHaveText("🎬 Other");
+    await page.locator('#chips button[data-format="1"]').click();
+    await expect(page.locator('#chips button[data-format="1"]')).toHaveText("🎞️ All formats");
   });
 });

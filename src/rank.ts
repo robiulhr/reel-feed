@@ -40,7 +40,7 @@ export function feedFilter(ds: Dataset, st: FilterState): (s: Short) => boolean 
     if (maxV && s.v >= maxV) return false;
     if (st.lang !== "all" && s.lg !== st.lang) return false;
     const cats = videoCats(s, st);
-    if (refs && !refs(s, cats)) return false;
+    if (refs && !refs(s, cats, ch.h)) return false;
     if (picked.size) return cats.some((c) => picked.has(c));
     return !(cats[0] && isPersonalGroup(groupOf(cats[0]))); // Islamic and Learn Shorts have their own chips
   };

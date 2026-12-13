@@ -4,7 +4,22 @@
  * - Filters sheet: time range, views, language and every main category with its topics (with counts), applied with
  *   "Show N Shorts". Tapping a main category picks all its topics; each topic can also be picked on its own.
  */
-import { ANIMREF_ID, MODE_LABEL, nextMode, nextRegion, REGIONS, refKey, refMode, refRegion, setRefMode, setRefRegion } from "./animref";
+import {
+  ANIMREF_ID,
+  FORMATS,
+  MODE_LABEL,
+  nextFormat,
+  nextMode,
+  nextRegion,
+  REGIONS,
+  refFormat,
+  refKey,
+  refMode,
+  refRegion,
+  setRefFormat,
+  setRefMode,
+  setRefRegion,
+} from "./animref";
 import { CATEGORIES, type CatId, catInfo, GROUPS, type GroupId, groupCats, groupOf, isPersonalGroup, type Lang } from "./categories";
 import { longNow } from "./data";
 import { el } from "./dom";
@@ -163,6 +178,14 @@ export function renderFilterBar() {
         "Region. Tap to change: India, Bangladesh, Asia, Global",
       ),
     );
+    out.push(
+      chip(
+        FORMATS.find((f) => f.id === refFormat())!.label,
+        { format: "1" },
+        !!refFormat(),
+        "Format. Tap to change: animated, talking head, other (footage and graphics)",
+      ),
+    );
   }
   for (const l of state.lists) if (l !== curList && listSize(l)) out.push(chip(listLabel(l), { list: l.id }, false, `${l.name} feed`));
   if (state.win !== "all") out.push(chip(`${winLabel(state.win)} ✕`, { clear: "win" }, true, `${winLabel(state.win)}. Remove`));
@@ -200,6 +223,10 @@ export function bindFilterBar() {
     if (b.dataset.more) return void openFilters(true);
     if (b.dataset.ref) {
       setRefMode(nextMode(refMode()));
+      return apply({ ...state });
+    }
+    if (b.dataset.format) {
+      setRefFormat(nextFormat(refFormat()));
       return apply({ ...state });
     }
     if (b.dataset.region) {

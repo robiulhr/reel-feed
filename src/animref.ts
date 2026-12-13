@@ -99,10 +99,29 @@ export const REGIONS: { id: RefRegion; label: string }[] = [
   { id: "W", label: "🌎 Outside Asia" },
   { id: "G", label: "🌐 Global" },
 ];
+/** How the channel's videos are made: animated, a person talking to the camera, or neither (stock footage, graphics, clips). */
+export type RefFormat = "" | "A" | "T" | "O";
+export const FORMATS: { id: RefFormat; label: string }[] = [
+  { id: "", label: "🎞️ All formats" },
+  { id: "A", label: "✏️ Animated" },
+  { id: "T", label: "🗣️ Talking head" },
+  { id: "O", label: "🎬 Other" },
+];
+/** Judged by looking at each channel's videos (handles in lower case). The rest of the list is talking head. */
+const ANIMATED = "zackdfilms theoutliners. quietwolfz dannodraws benonbrands nykentertain".split(" ");
+const OTHER =
+  "thinketh- thebrandsaga marketing.yatra1 ourfuture drshorts smartnonsense designbyarpit artshishh priyanshurax gyaninfinet ashishrastogi8340 business.heroes money_thesis afrozz06 askran_goyal therichtalkk newgenytshorts profitpocketlab".split(
+    " ",
+  );
+export const formatOf = (handle: string): RefFormat => {
+  const h = handle.replace(/^@/, "").toLowerCase();
+  return ANIMATED.includes(h) ? "A" : OTHER.includes(h) ? "O" : "T";
+};
 export const MODE_LABEL: Record<RefMode, string> = { 1: "🏷️ Brand & marketing", 2: "🏷️ + Business", 0: "🏷️ All videos" };
 
 const KEY_MODE = "ecomgy-reel-feed.animref-mode";
 const KEY_REGION = "ecomgy-reel-feed.animref-region";
+const KEY_FORMAT = "ecomgy-reel-feed.animref-format";
 const read = (k: string) => {
   try {
     return localStorage.getItem(k);
@@ -143,8 +162,21 @@ export function setRefRegion(r: RefRegion) {
   write(KEY_REGION, r);
 }
 export const nextRegion = (r: RefRegion): RefRegion => REGIONS[(REGIONS.findIndex((x) => x.id === r) + 1) % REGIONS.length].id;
+let format: RefFormat | undefined;
+export function refFormat(): RefFormat {
+  if (format === undefined) {
+    const v = read(KEY_FORMAT);
+    format = FORMATS.some((f) => f.id === v) ? (v as RefFormat) : "";
+  }
+  return format;
+}
+export function setRefFormat(f: RefFormat) {
+  format = f;
+  write(KEY_FORMAT, f);
+}
+export const nextFormat = (f: RefFormat): RefFormat => FORMATS[(FORMATS.findIndex((x) => x.id === f) + 1) % FORMATS.length].id;
 /** One word for "what is the feed showing", so caches know when to refresh. */
-export const refKey = () => `${refMode()}${refRegion()}${data ? 1 : 0}`;
+export const refKey = () => `${refMode()}${refRegion()}${refFormat()}${data ? 1 : 0}`;
 
 // ---------- the judged videos (public/data/ref.json, made by scripts/animref.ts) ----------
 interface RefData {
@@ -169,7 +201,7 @@ export async function loadRef(base: string): Promise<boolean> {
 }
 
 /** The test for the Animated Video References feed, or undefined when it should show everything. */
-export const refFilter = () => refTest(refMode(), refRegion());
+export const refFilter = () => refTest(refMode(), refRegion(), refFormat());
 
 /** Is this channel one of the Animated Video References channels (the ones whose videos were judged)? */
 let refHandles: Set<string> | undefined;
@@ -179,9 +211,14 @@ export const isRefChannel = (handle: string): boolean => {
 };
 
 /** The same test for a mode and region of your choice (a channel page uses its own mode). */
-export function refTest(m: RefMode, rg: RefRegion): ((s: Pick<Short, "id" | "t" | "g">, cats: readonly CatId[]) => boolean) | undefined {
-  if (!m && !rg) return undefined;
-  return (s, cats) => {
+export function refTest(
+  m: RefMode,
+  rg: RefRegion,
+  fmt: RefFormat = "",
+): ((s: Pick<Short, "id" | "t" | "g">, cats: readonly CatId[], handle?: string) => boolean) | undefined {
+  if (!m && !rg && !fmt) return undefined;
+  return (s, cats, handle) => {
+    if (fmt && handle !== undefined && formatOf(handle) !== fmt) return false; // how the channel makes its videos
     if (!data) return m === 0 || isBrandRef(s, cats); // not loaded yet: the word list
     const level = data.strong.has(s.id) ? 2 : data.more.has(s.id) ? 1 : 0;
     if (m === 1 && level < 2) return false;

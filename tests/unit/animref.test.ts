@@ -1,5 +1,16 @@
 import { describe, expect, it, vi } from "vitest";
-import { ANIMREF_ID, isBrandRef, isRefChannel, loadRef, refTest, setRefMode, setRefRegion } from "../../src/animref";
+import {
+  ANIMREF_ID,
+  formatOf,
+  isBrandRef,
+  isRefChannel,
+  loadRef,
+  nextFormat,
+  refTest,
+  setRefFormat,
+  setRefMode,
+  setRefRegion,
+} from "../../src/animref";
 import { feedFilter } from "../../src/rank";
 import type { Dataset, Short } from "../../src/types";
 
@@ -87,6 +98,67 @@ describe("Animated Video References", () => {
     expect(ids()).toEqual(["e"]); // no country
     setRefRegion("");
     vi.unstubAllGlobals();
+  });
+});
+
+describe("Animated Video References: format (animated, talking head, other)", () => {
+  it("knows how each channel makes its videos (handle case and the @ do not matter)", () => {
+    expect(formatOf("@zackdfilms")).toBe("A");
+    expect(formatOf("@NYKentertain")).toBe("A");
+    expect(formatOf("@DannoDraws")).toBe("A");
+    expect(formatOf("@Business.Heroes")).toBe("O");
+    expect(formatOf("@DRshorts")).toBe("O");
+    expect(formatOf("@KuldeepSinghaniaShorts")).toBe("T");
+    expect(formatOf("@pranjalkamra")).toBe("T");
+  });
+  it("the switch goes all formats, animated, talking head, other, and round again", () => {
+    expect(nextFormat("")).toBe("A");
+    expect(nextFormat("A")).toBe("T");
+    expect(nextFormat("T")).toBe("O");
+    expect(nextFormat("O")).toBe("");
+  });
+  it("keeps only the videos of channels with that format; all formats is no test", () => {
+    expect(refTest(0, "", "")).toBeUndefined();
+    const anim = refTest(0, "", "A")!;
+    const head = refTest(0, "", "T")!;
+    const other = refTest(0, "", "O")!;
+    const s = v("a", "How Nike won");
+    expect(anim(s, ["facts"], "@zackdfilms")).toBe(true);
+    expect(anim(s, ["facts"], "@pranjalkamra")).toBe(false);
+    expect(head(s, ["facts"], "@pranjalkamra")).toBe(true);
+    expect(head(s, ["facts"], "@Business.Heroes")).toBe(false);
+    expect(other(s, ["facts"], "@Business.Heroes")).toBe(true);
+    expect(other(s, ["facts"], "@zackdfilms")).toBe(false);
+  });
+  it("works in the list feed", () => {
+    const ds = {
+      channels: [
+        { h: "@zackdfilms", st: "active" },
+        { h: "@pranjalkamra", st: "active" },
+      ],
+      videos: [
+        { ...v("1", "How Nike won"), ch: 0 },
+        { ...v("2", "The deepest hole"), ch: 0 },
+        { ...v("3", "How Nike won"), ch: 1 },
+      ],
+    } as unknown as Dataset;
+    const st = {
+      win: "all",
+      lang: "all",
+      cats: [],
+      hidden: [],
+      bad: [],
+      catFix: {},
+      list: ANIMREF_ID,
+      lists: [{ id: ANIMREF_ID, name: "x", icon: "x", ch: ["@zackdfilms", "@pranjalkamra"] }],
+    } as never;
+    setRefMode(0);
+    setRefFormat("A");
+    expect(ds.videos.filter(feedFilter(ds, st)).map((s) => s.id)).toEqual(["1", "2"]);
+    setRefFormat("T");
+    expect(ds.videos.filter(feedFilter(ds, st)).map((s) => s.id)).toEqual(["3"]);
+    setRefFormat("");
+    setRefMode(1);
   });
 });
 
