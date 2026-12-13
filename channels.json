@@ -130,7 +130,7 @@
   {"name":"New Money","handle":"@NewMoneyYouTube","cats":["growth","money"]},
   {"name":"yebook","handle":"@yebook","cats":["growth"]},
   {"name":"Becoming More","handle":"@becomingmore1","cats":["growth","money"]},
-  {"name":"Curious Wolf","handle":"@CuriousWolff","cats":["facts"]},
+  {"name":"Curious Wolf","handle":"@CuriousWolff","cats":["facts"],"all":true},
   {"name":"Money talks by Financially Free","handle":"@MoneytalksbyFinanciallyFree","cats":["stories","money"]},
   {"name":"BrandStory","handle":"@BrandStory40","cats":["marketing","sales"]},
   {"name":"MONEY_TALKS","handle":"@money.talks0","cats":["money"]},
@@ -393,5 +393,7 @@
   {"name":"Pranjal Kamra","handle":"@pranjalkamra","cats":["marketing","stories","facts"],"all":true},
   {"name":"NewGen","handle":"@newgenytshorts","cats":["marketing","stories","facts"],"all":true},
   {"name":"Profit Pocket Lab","handle":"@ProfitPocketLab","cats":["marketing","stories","facts"],"all":true},
-  {"name":"Veeru Kannojiya","handle":"@veerukannojiya-o6y","id":"UCTcBSgpOJ1wGJMl7P604lbw","cats":["bizlearn","bizideas","sales"],"addedAt":"2026-12-13T02:23:03.407Z"}
+  {"name":"Veeru Kannojiya","handle":"@veerukannojiya-o6y","id":"UCTcBSgpOJ1wGJMl7P604lbw","cats":["bizlearn","bizideas","sales"],"addedAt":"2026-12-13T02:23:03.407Z"},
+  {"name":"Live Hindi Facts","handle":"@LiveHindiFacts","cats":["marketing","stories","facts"],"all":true},
+  {"name":"StoryBinder","handle":"@StoryBinder1","cats":["marketing","stories","facts"],"all":true}
 ]
