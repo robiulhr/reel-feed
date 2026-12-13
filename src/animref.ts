@@ -67,6 +67,7 @@ export const ANIMREF_MORE = [
   "@StoryBinder1",
   "@Shosial",
   "@Own-WayShorts",
+  "@Rom",
 ];
 
 /** Topics that already say "brand / marketing / sales" (the app's own sorting of a video, when it was not just a guess). */

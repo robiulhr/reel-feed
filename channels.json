@@ -397,5 +397,6 @@
   {"name":"Live Hindi Facts","handle":"@LiveHindiFacts","cats":["marketing","stories","facts"],"all":true},
   {"name":"StoryBinder","handle":"@StoryBinder1","cats":["marketing","stories","facts"],"all":true},
   {"name":"Shosial","handle":"@Shosial","cats":["marketing","stories","facts"],"all":true},
-  {"name":"Own-Way Shorts","handle":"@Own-WayShorts","cats":["marketing","stories","facts"],"all":true}
+  {"name":"Own-Way Shorts","handle":"@Own-WayShorts","cats":["marketing","stories","facts"],"all":true},
+  {"name":"Rom","handle":"@Rom","cats":["marketing","stories","facts"],"all":true}
 ]
