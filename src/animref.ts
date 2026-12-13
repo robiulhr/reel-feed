@@ -60,6 +60,8 @@ export const ANIMREF_MORE = [
   "@TherichTalkk",
   "@nykentertain",
   "@pranjalkamra",
+  "@newgenytshorts",
+  "@ProfitPocketLab",
 ];
 
 /** Topics that already say "brand / marketing / sales" (the app's own sorting of a video, when it was not just a guess). */
