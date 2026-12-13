@@ -108,6 +108,11 @@ describe("Animated Video References: format (animated, talking head, other)", ()
     expect(formatOf("@DannoDraws")).toBe("A");
     expect(formatOf("@Business.Heroes")).toBe("O");
     expect(formatOf("@DRshorts")).toBe("O");
+    expect(formatOf("@CuriousWolff")).toBe("O");
+    expect(formatOf("@LiveHindiFacts")).toBe("O");
+    expect(formatOf("@StoryBinder1")).toBe("O");
+    expect(formatOf("@Shosial")).toBe("T");
+    expect(formatOf("@Own-WayShorts")).toBe("T");
     expect(formatOf("@KuldeepSinghaniaShorts")).toBe("T");
     expect(formatOf("@pranjalkamra")).toBe("T");
   });

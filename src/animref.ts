@@ -115,7 +115,7 @@ export const FORMATS: { id: RefFormat; label: string }[] = [
 /** Judged by looking at each channel's videos (handles in lower case). The rest of the list is talking head. */
 const ANIMATED = "zackdfilms theoutliners. quietwolfz dannodraws benonbrands nykentertain".split(" ");
 const OTHER =
-  "thinketh- thebrandsaga marketing.yatra1 ourfuture drshorts smartnonsense designbyarpit artshishh priyanshurax gyaninfinet ashishrastogi8340 business.heroes money_thesis afrozz06 askran_goyal therichtalkk newgenytshorts profitpocketlab".split(
+  "thinketh- thebrandsaga marketing.yatra1 ourfuture drshorts smartnonsense designbyarpit artshishh priyanshurax gyaninfinet ashishrastogi8340 business.heroes money_thesis afrozz06 askran_goyal therichtalkk newgenytshorts profitpocketlab curiouswolff livehindifacts storybinder1".split(
     " ",
   );
 export const formatOf = (handle: string): RefFormat => {
