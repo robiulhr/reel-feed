@@ -399,6 +399,6 @@
   {"name":"Shosial","handle":"@Shosial","cats":["marketing","stories","facts"],"all":true},
   {"name":"Own-Way Shorts","handle":"@Own-WayShorts","cats":["marketing","stories","facts"],"all":true},
   {"name":"Rom","handle":"@Rom","cats":["marketing","stories","facts"],"all":true},
-  {"name":"Professor Of AI","handle":"@professorofai.official","cats":["ai","facts"]},
-  {"name":"Professor Of How","handle":"@ProfessorOfHow","cats":["stories","facts"]}
+  {"name":"Professor Of AI","handle":"@professorofai.official","cats":["ai","facts"],"all":true},
+  {"name":"Professor Of How","handle":"@ProfessorOfHow","cats":["stories","facts"],"all":true}
 ]
