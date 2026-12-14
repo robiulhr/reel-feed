@@ -108,6 +108,8 @@ describe("Animated Video References: format (animated, talking head, other)", ()
     expect(formatOf("@DannoDraws")).toBe("A");
     expect(formatOf("@Business.Heroes")).toBe("O");
     expect(formatOf("@DRshorts")).toBe("O");
+    expect(formatOf("@professorofai.official")).toBe("A");
+    expect(formatOf("@ProfessorOfHow")).toBe("A");
     expect(formatOf("@CuriousWolff")).toBe("O");
     expect(formatOf("@LiveHindiFacts")).toBe("O");
     expect(formatOf("@StoryBinder1")).toBe("O");
