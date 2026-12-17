@@ -304,6 +304,14 @@ describe("learning and video-type categories", () => {
     expect(first("Surah Rahman beautiful recitation tilawat")[0]).toBe("quran"); // listening is not learning
   });
 
+  it("chess and games are sorted by what the video teaches or plays", () => {
+    expect(first("Chess opening tricks: win in 5 moves with this gambit and checkmate")[0]).toBe("chess");
+    expect(first("দাবা শেখা: চেস ওপেনিং")[0]).toBe("chess");
+    expect(first("Minecraft gameplay: my first speedrun")[0]).toBe("gaming");
+    expect(first("How I got a 13x ROAS with Meta ads")[0]).not.toBe("chess");
+    for (const c of ["chess", "gaming"]) expect(isPersonalGroup(groupOf(c)), c).toBe(true);
+  });
+
   it("they are personal categories: kept out of the All feed, like Islamic", () => {
     for (const c of ["english", "arabic", "quranlearn", "quran"]) expect(isPersonalGroup(groupOf(c)), c).toBe(true);
     for (const c of ["tutorial", "ads", "growth"]) expect(isPersonalGroup(groupOf(c)), c).toBe(false);

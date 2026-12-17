@@ -96,6 +96,9 @@ const CLOSE: [CatId, CatId][] = [
   ["english", "tutorial"],
   ["arabic", "tutorial"],
   ["quranlearn", "tutorial"],
+  ["chess", "gaming"],
+  ["chess", "tutorial"],
+  ["gaming", "tutorial"],
 ];
 const closeSet = new Set(CLOSE.flatMap(([a, b]) => [`${a}|${b}`, `${b}|${a}`]));
 export const areClose = (a: string, b: string) => closeSet.has(`${a}|${b}`);
@@ -261,6 +264,16 @@ const LEX: Record<CatId, string[]> = {
     "memorize quran", "hifz", "quran lesson", "quran class", "quran study", "understand quran", "quran with translation",
     "তাজবিদ", "তাজউইদ", "তাফসীর", "তাফসির", "কুরআন শিক্ষা", "কোরআন শিক্ষা", "কুরআন শেখা", "কোরআন শেখা", "নূরানী", "নুরানী",
     "মাখরাজ", "হিফজ", "কুরআনের অর্থ", "কুরআন শিখ", "কোরআন শিখ", "تجويد", "تفسير", "تعلم القرآن", "حفظ القرآن",
+  ],
+  chess: [
+    "chess", "grandmaster", "checkmate", "gambit", "stockfish", "lichess", "magnus carlsen", "hikaru", "gothamchess", "en passant",
+    "castling", "chess opening", "chess endgame", "sicilian defense", "sicilian defence", "queen's gambit", "=fide", "=blitz", "=rook",
+    "=pawn", "=bishop", "=knight", "chess puzzle", "chess tactic", "chess tips", "chess rating", "চেস", "দাবা", "शतरंज",
+  ],
+  gaming: [
+    "gameplay", "gaming", "gamer", "video game", "mobile game", "game review", "walkthrough", "speedrun", "esports", "e-sports",
+    "minecraft", "fortnite", "valorant", "roblox", "free fire", "=pubg", "playstation", "=ps5", "=xbox", "nintendo", "গেমিং", "গেমপ্লে",
+    "ভিডিও গেম", "गेमिंग",
   ],
   ecom: [
     "ecommerce", "e-commerce", "=ecom", "shopify", "dropship", "amazon fba", "=fba", "=d2c", "=dtc", "online store",

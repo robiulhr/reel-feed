@@ -400,5 +400,11 @@
   {"name":"Own-Way Shorts","handle":"@Own-WayShorts","cats":["marketing","stories","facts"],"all":true},
   {"name":"Rom","handle":"@Rom","cats":["marketing","stories","facts"],"all":true},
   {"name":"Professor Of AI","handle":"@professorofai.official","cats":["ai","facts"],"all":true},
-  {"name":"Professor Of How","handle":"@ProfessorOfHow","cats":["stories","facts"],"all":true}
+  {"name":"Professor Of How","handle":"@ProfessorOfHow","cats":["stories","facts"],"all":true},
+  {"name":"SacTheRooook","handle":"@SacTheRooook","cats":["chess"]},
+  {"name":"Big Brain Chess","handle":"@bigbrainchess","cats":["chess"]},
+  {"name":"ZaveeCHESS","handle":"@ZaveeCHESS","cats":["chess"]},
+  {"name":"ProfessorChess","handle":"@ProfessorChessYT","cats":["chess"]},
+  {"name":"Board Brawl","handle":"@BoardBrawl","cats":["chess"]},
+  {"name":"ChessMastery101","handle":"@chessmastery101","cats":["chess"]}
 ]

@@ -69,6 +69,7 @@ const GROUP_REL: Record<GroupId, number> = {
   world: 0.3, // (politics and world affairs: followed on purpose, not part of the business feed)
   type: 1, // tutorials, explainers…: what kind of video, so it neither helps nor hurts the topic
   learn: 0.3, // (English/Arabic/Quran learning: yours to study, not part of the business feed)
+  games: 0.3, // (chess and games: yours to follow, not part of the business feed)
   islam: 0.3,
 };
 /** Fewer confident videos than this → the channel's mix isn't trusted yet (your categories decide). */

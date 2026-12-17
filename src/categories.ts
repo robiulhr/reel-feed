@@ -18,6 +18,7 @@ export const GROUPS = [
   { id: "world", label: "Politics & World", icon: "🌍" },
   { id: "type", label: "Video type", icon: "🎞️" },
   { id: "learn", label: "Learn", icon: "🎓" },
+  { id: "games", label: "Games & Chess", icon: "♟️" },
   { id: "islam", label: "Islamic", icon: "🕌" },
 ] as const;
 export type GroupId = (typeof GROUPS)[number]["id"];
@@ -64,6 +65,9 @@ export const CATEGORIES = [
   { id: "english", label: "English Learning", short: "English", group: "learn" },
   { id: "arabic", label: "Arabic Learning", short: "Arabic", group: "learn" },
   { id: "quranlearn", label: "Quran Learning (Tajweed & Meaning)", short: "Learn Quran", group: "learn" },
+  // games and things you play or practise (kept out of the All feed, like Learn: pick them to follow them)
+  { id: "chess", label: "Chess (Learning & Play)", short: "Chess", group: "games" },
+  { id: "gaming", label: "Games & Gaming", short: "Gaming", group: "games" },
   { id: "quran", label: "Quran Tilawat", short: "Quran", group: "islam" },
   { id: "waz", label: "Waz & Islamic Talks", short: "Waz", group: "islam" },
   { id: "nasheed", label: "Nasheed & Gajal", short: "Nasheed", group: "islam" },
@@ -81,7 +85,7 @@ export const groupInfo = (id: string) => GROUPS.find((g) => g.id === id);
 export const groupCats = (g: GroupId): CatId[] => CATEGORIES.filter((c) => c.group === g).map((c) => c.id);
 
 /** Main categories kept out of the "All" feed by default (they have their own chips): what you pick to follow, study or pray. */
-export const PERSONAL_GROUPS: readonly GroupId[] = ["world", "learn", "islam"];
+export const PERSONAL_GROUPS: readonly GroupId[] = ["world", "learn", "games", "islam"];
 export const isPersonalGroup = (g: string | undefined) => !!g && (PERSONAL_GROUPS as readonly string[]).includes(g);
 
 /** Old single categories (before multi-category) → new ones. "bangla" was a language, not a topic. */
