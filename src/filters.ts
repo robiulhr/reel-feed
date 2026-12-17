@@ -360,7 +360,7 @@ export async function openFilters(toTopics = false) {
     el(
       "p",
       "filt-hint",
-      "Tap a category for all its topics, or pick single topics. Islamic and Learn are kept out of All — pick them to watch.",
+      "Tap a category for all its topics, or pick single topics. Islamic, Learn and Games & Chess are kept out of All — pick them to watch.",
     ),
   );
   const mainBtns = new Map<GroupId, HTMLButtonElement>();
