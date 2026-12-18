@@ -168,9 +168,15 @@ export async function fbBulkDialog(initial: string[] = []): Promise<boolean> {
       waiting ? `Looking up ${waiting}…` : "",
       rows.length ? `${go.length} selected of ${rows.length}` : "",
       dups ? `${dups} already added` : "",
-      noCat ? `${noCat} need a category` : "",
+      noCat ? `⚠ ${noCat} need a category` : "",
     ].filter(Boolean);
     status.textContent = bits.join(" · ");
+    // why "Add" is greyed out, said plainly (it used to be a small grey line that was easy to miss)
+    const needCat = noCat > 0 && waiting === 0;
+    status.classList.toggle("fbbulk-warn", needCat);
+    if (needCat)
+      status.textContent +=
+        ' — the Add button stays off until each has one. Open "Set categories & lists for all selected" below to pick one for all.';
     if (saveBtn) {
       saveBtn.disabled = !go.length || noCat > 0 || waiting > 0;
       saveBtn.textContent = go.length ? `Add ${go.length}` : "Add";
