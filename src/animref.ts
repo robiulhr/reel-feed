@@ -70,6 +70,7 @@ export const ANIMREF_MORE = [
   "@Rom",
   "@professorofai.official",
   "@ProfessorOfHow",
+  "@HarshSolankiOfficial",
 ];
 
 /** Topics that already say "brand / marketing / sales" (the app's own sorting of a video, when it was not just a guess). */

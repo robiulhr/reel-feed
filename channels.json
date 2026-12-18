@@ -406,5 +406,6 @@
   {"name":"ZaveeCHESS","handle":"@ZaveeCHESS","cats":["chess"]},
   {"name":"ProfessorChess","handle":"@ProfessorChessYT","cats":["chess"]},
   {"name":"Board Brawl","handle":"@BoardBrawl","cats":["chess"]},
-  {"name":"ChessMastery101","handle":"@chessmastery101","cats":["chess"]}
+  {"name":"ChessMastery101","handle":"@chessmastery101","cats":["chess"]},
+  {"name":"Harsh Solanki","handle":"@HarshSolankiOfficial","cats":["stories","marketing","facts"],"all":true}
 ]
