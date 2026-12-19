@@ -479,6 +479,15 @@ export function renderAdded(body: HTMLElement, rerender: () => void) {
   const all = state.manual;
   const odd = suspiciousViews(all);
   if (odd.length) body.append(viewsCheck(odd));
+  const noPage = all.filter((m) => !state.fbPages.some((p) => p.key === m.by)).length;
+  if (noPage)
+    body.append(
+      btn(
+        `⚠ ${noPage} without a page — fill them in`,
+        async () => void (await import("./fixpages")).fixMissingPages(rerender),
+        "btn sm primary",
+      ),
+    );
   if (!all.length) {
     body.append(
       el(

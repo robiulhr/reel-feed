@@ -5524,3 +5524,27 @@ a.hl-ch:hover {
   white-space: nowrap;
   scroll-snap-align: start;
 }
+.fixpages {
+  display: grid;
+  gap: 8px;
+  min-width: min(420px, 80vw);
+}
+.fixpages progress {
+  width: 100%;
+}
+.fixpages-left {
+  display: grid;
+  gap: 6px;
+  max-height: 40vh;
+  overflow: auto;
+}
+.fixpages-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.fixpages-title {
+  flex: 1 1 100%;
+  font-size: 13px;
+}
