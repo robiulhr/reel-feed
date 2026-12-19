@@ -11,6 +11,7 @@ import { act, type ManualVideo, state } from "./store";
 import { confirmDialog, toast } from "./ui";
 
 const AT_ONCE = 3;
+const BATCH = 10; // videos looked up per press, to stay well inside Facebook's limits
 
 /** Added videos whose page is missing. */
 export const withoutPage = () => state.manual.filter((m) => !state.fbPages.some((p) => p.key === m.by));
@@ -28,14 +29,19 @@ export async function fixMissingPages(after: () => void) {
   bar.value = 0;
   bar.hidden = true;
   const left = el("div", "fixpages-left");
-  const start = btn(`Look up ${todo.length} video${todo.length === 1 ? "" : "s"}`, () => void run(), "btn primary");
-  status.textContent = `${todo.length} added video${todo.length === 1 ? " has" : "s have"} no page. Freed asks Facebook who made each one and fills the page in (and the title or views if they're empty). If Facebook's limit is reached it waits and carries on by itself — keep this window open.`;
+  const start = btn(
+    todo.length > BATCH ? `Look up the first ${BATCH}` : `Look up ${todo.length} video${todo.length === 1 ? "" : "s"}`,
+    () => void run(),
+    "btn primary",
+  );
+  status.textContent = `${todo.length} added video${todo.length === 1 ? " has" : "s have"} no page. Freed asks Facebook who made each one and fills the page in (and the title or views if they're empty). If Facebook's limit is reached it waits and carries on by itself — it does ${BATCH} at a time, to stay safe — press the button again for the next ones. Keep this window open.`;
   box.append(status, bar, start, left);
 
   let closed = false;
   const before: ManualVideo[] = []; // each video as it was
   const failed: ManualVideo[] = [];
   let found = 0;
+  const tried = new Set<string>(); // looked up already (found or not), so the next press moves on
   let stopped = "";
 
   const say = (t: string) => {
@@ -48,7 +54,9 @@ export async function fixMissingPages(after: () => void) {
     left.replaceChildren();
     failed.length = 0;
     stopped = "";
-    const queue = withoutPage();
+    const queue = withoutPage()
+      .filter((m) => !tried.has(m.id))
+      .slice(0, BATCH);
     bar.max = queue.length;
     bar.value = 0;
     let until = 0;
@@ -86,6 +94,7 @@ export async function fixMissingPages(after: () => void) {
             } else failed.push(m);
           }
         }
+        tried.add(m.id);
         bar.value = ++n;
         say(`Looked up ${n} of ${bar.max} · ${found} filled in${failed.length ? ` · ${failed.length} not found` : ""}`);
       }
@@ -96,17 +105,21 @@ export async function fixMissingPages(after: () => void) {
     after();
     bar.hidden = true;
     const rest = withoutPage();
+    const next = rest.filter((m) => !tried.has(m.id));
+    const unfound = rest.filter((m) => tried.has(m.id));
     say(stopped || `Done: ${found} filled in${rest.length ? `, ${rest.length} still without a page` : " — every video has its page now"}.`);
     if (rest.length) {
-      start.textContent = stopped ? "Try again" : `Try the ${rest.length} again`;
-      start.hidden = false;
-      listLeft(rest);
+      start.textContent = next.length ? `Look up the next ${Math.min(BATCH, next.length)}` : "Try again";
+      start.hidden = !next.length && !stopped;
+      listLeft(unfound);
     }
   }
 
   /** What Facebook couldn't say: pick a page you already have, or open the video / edit it. */
   function listLeft(list: ManualVideo[]) {
-    left.replaceChildren(el("p", "ch-note", "Not found — pick a page for each (or open it to see who made it):"));
+    left.replaceChildren();
+    if (!list.length) return;
+    left.append(el("p", "ch-note", "Not found — pick a page for each (or open it to see who made it):"));
     for (const m of list.slice(0, 100)) {
       const row = el("div", "fixpages-row");
       row.append(el("div", "fixpages-title", m.t || `Facebook video ${m.id}`));

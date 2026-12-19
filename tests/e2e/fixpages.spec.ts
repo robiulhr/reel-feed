@@ -87,3 +87,39 @@ test("videos without a page: one button looks them up, fills the pages in, lists
       ["3333333333", ""],
     ]);
 });
+
+test("with more than 10 videos it looks up 10 per press", async ({ app: page }) => {
+  await closeTips(page);
+  const many = Array.from({ length: 12 }, (_, i) => `${4000000000 + i}`);
+  await page.evaluate((ids) => {
+    const k = "ecomgy-reel-feed.v1";
+    const s = JSON.parse(localStorage.getItem(k) ?? "{}");
+    s.manual = ids.map((id: string, i: number) => ({
+      id,
+      url: `https://www.facebook.com/reel/${id}/`,
+      t: "",
+      note: "",
+      by: "",
+      cats: ["sales"],
+      lists: [],
+      lg: "en",
+      at: 1700000000 + i,
+      v: 0,
+      l: 0,
+    }));
+    localStorage.setItem(k, JSON.stringify(s));
+  }, many);
+  await page.reload();
+  await closeTips(page);
+  await page.locator("#menuBtn").click();
+  await menuPage(page, "added");
+  await page
+    .locator("#panelBody")
+    .getByRole("button", { name: /without a page/ })
+    .click();
+  const dlg = page.locator(".dlg");
+  await dlg.getByRole("button", { name: "Look up the first 10" }).click();
+  await expect(dlg).toContainText("Done: 10 filled in, 2 still without a page");
+  await dlg.getByRole("button", { name: "Look up the next 2" }).click();
+  await expect(dlg).toContainText("Done: 12 filled in");
+});
