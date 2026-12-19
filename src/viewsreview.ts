@@ -3,10 +3,10 @@
  * what the page showed and what will happen to it. Nothing is saved until you confirm; then it can be undone.
  */
 import { compact, el } from "./dom";
-import { fallbackTitle } from "./fbdata";
+import { fallbackTitle, reelsTabUrl } from "./fbdata";
 import { state } from "./store";
 import { confirmDialog } from "./ui";
-import { applyViews } from "./viewsupdate";
+import { applyViews, type suspiciousViews } from "./viewsupdate";
 
 type Kind = "raise" | "same" | "lower" | "missing";
 const WHAT: Record<Kind, string> = {
@@ -42,4 +42,49 @@ export async function reviewViews(list: { id: string; n: number }[]) {
     cancel: raise.length ? "Cancel" : "Close",
   });
   if (ok) applyViews(raise.map((r) => r.u)); // then a message says what changed, with Undo
+}
+
+/**
+ * Added reels whose saved views look too low, by page. Open a page's Reels tab and scroll: the browser extension
+ * sees each reel's real play count there and offers to update the ones you added.
+ */
+export function viewsCheck(odd: ReturnType<typeof suspiciousViews>) {
+  const box = el("details", "views-check");
+  box.append(el("summary", "", `Check views (${odd.length})`));
+  box.append(
+    el(
+      "p",
+      "ch-note",
+      "These videos have no views saved, or more reactions than views, so the saved views are probably too low. Open the page's Reels tab and scroll: the extension panel there shows an update button for the reels you added.",
+    ),
+  );
+  const groups = new Map<string, ReturnType<typeof suspiciousViews>>();
+  for (const o of odd) {
+    const key = state.manual.find((m) => m.id === o.id)?.by ?? "";
+    groups.set(key, [...(groups.get(key) ?? []), o]);
+  }
+  for (const [key, list] of groups) {
+    const page = state.fbPages.find((p) => p.key === key);
+    const tab = page ? reelsTabUrl(page) : "";
+    const head = el("div", "views-page");
+    head.append(el("strong", "", `${page?.name ?? "Pages we don't know"} · ${list.length}`));
+    if (tab) {
+      const a = el("a", "btn sm primary", "Open its Reels tab ↗");
+      a.href = tab;
+      a.target = "_blank";
+      a.rel = "noopener";
+      head.append(a);
+    }
+    box.append(head);
+    for (const m of list) {
+      const row = el("div", "views-row");
+      const a = el("a", "", m.t || "Facebook video");
+      a.href = `https://www.facebook.com/reel/${m.id}/`;
+      a.target = "_blank";
+      a.rel = "noopener";
+      row.append(a, el("span", "views-n", `${compact(m.v)} views saved · ${compact(m.l)} reactions`));
+      box.append(row);
+    }
+  }
+  return box;
 }
