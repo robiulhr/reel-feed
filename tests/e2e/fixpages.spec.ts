@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { closeTips, expect, menuPage, test } from "./fixtures";
+import { closeTips, expect, menuPage, reload, test } from "./fixtures";
 
 const IDS = ["1111111111", "2222222222", "3333333333"];
 
@@ -38,7 +38,9 @@ test("videos without a page: one button looks them up, fills the pages in, lists
 }) => {
   await closeTips(page);
   // three videos added with no page at all
-  await page.evaluate((ids) => {
+  await page.addInitScript((ids) => {
+    if (sessionStorage.getItem("seeded")) return;
+    sessionStorage.setItem("seeded", "1");
     const k = "ecomgy-reel-feed.v1";
     const s = JSON.parse(localStorage.getItem(k) ?? "{}");
     s.fbPages = [{ key: "fb:other", name: "Other Page", url: "", ch: "" }];
@@ -55,9 +57,10 @@ test("videos without a page: one button looks them up, fills the pages in, lists
       v: 0,
       l: 0,
     }));
+    s.tipsSeen = true;
     localStorage.setItem(k, JSON.stringify(s));
   }, IDS);
-  await page.reload();
+  await reload(page); // written before the app starts: a running page would save over it on its way out
   await closeTips(page);
   await page.locator("#menuBtn").click();
   await menuPage(page, "added");
@@ -77,8 +80,7 @@ test("videos without a page: one button looks them up, fills the pages in, lists
       ["2222222222", expect.stringMatching(/^fb:/)],
       ["3333333333", "fb:other"],
     ]);
-  await expect(page.getByText("Pages filled in on 3 videos")).toBeVisible();
-  await page.getByRole("button", { name: "Undo" }).click();
+  await page.getByText("Pages filled in on 3 videos").locator("..").getByRole("button", { name: "Undo" }).click();
   await expect
     .poll(() => byNow(page))
     .toEqual([
@@ -91,7 +93,9 @@ test("videos without a page: one button looks them up, fills the pages in, lists
 test("with more than 10 videos it looks up 10 per press", async ({ app: page }) => {
   await closeTips(page);
   const many = Array.from({ length: 12 }, (_, i) => `${4000000000 + i}`);
-  await page.evaluate((ids) => {
+  await page.addInitScript((ids) => {
+    if (sessionStorage.getItem("seeded")) return;
+    sessionStorage.setItem("seeded", "1");
     const k = "ecomgy-reel-feed.v1";
     const s = JSON.parse(localStorage.getItem(k) ?? "{}");
     s.manual = ids.map((id: string, i: number) => ({
@@ -107,9 +111,10 @@ test("with more than 10 videos it looks up 10 per press", async ({ app: page }) 
       v: 0,
       l: 0,
     }));
+    s.tipsSeen = true;
     localStorage.setItem(k, JSON.stringify(s));
   }, many);
-  await page.reload();
+  await reload(page); // written before the app starts: a running page would save over it on its way out
   await closeTips(page);
   await page.locator("#menuBtn").click();
   await menuPage(page, "added");
