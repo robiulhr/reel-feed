@@ -411,6 +411,10 @@ export async function fbVideoDialog(o: { edit?: ManualVideo; link?: string; page
     l: meta.reactions,
   };
   act(ed ? { t: "manEdit", v } : { t: "manAdd", v });
+  if (!state.manual.some((x) => x.id === v.id)) {
+    toast("Not added: your Added list is full. Delete some old ones first.");
+    return false;
+  }
   if (note.value.trim() !== noteOf(fbShortId(v.id)).trim()) writeNote(fbShortId(v.id), note.value.trim(), v.t);
   refreshManual();
   window.dispatchEvent(new Event(LISTS_EVENT)); // list feeds and chips may change

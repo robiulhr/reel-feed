@@ -115,7 +115,7 @@ export interface FbPage {
   url: string; // its Facebook address, "" = unknown
   ch: string; // a YouTube channel's handle it belongs to, "" = none
 }
-const MAX_MANUAL = 3000;
+export const MAX_MANUAL = 6000; // (was 3000: a full list quietly refused new videos)
 /** The feed's id for an added Facebook video. */
 export const fbShortId = (id: string) => `fb${id}`;
 export const isFbId = (id: string) => /^fb\d{6,25}$/.test(id);

@@ -12,8 +12,8 @@ import { fbIdFromLink, fbThumbUrl } from "./fbdata";
 import { refreshManual } from "./feed";
 import { listLabel, LISTS_EVENT } from "./lists";
 import { type FbMeta, lookupFb, savePage } from "./manual";
-import { act, fbShortId, logActivity, type ManualVideo, state } from "./store";
-import { confirmDialog, toast } from "./ui";
+import { act, fbShortId, logActivity, MAX_MANUAL, type ManualVideo, state } from "./store";
+import { confirmDialog, toast, toastError } from "./ui";
 
 const MAX = 60;
 const AT_ONCE = 3; // lookups running together (each asks Facebook a few times)
@@ -398,7 +398,7 @@ export async function fbBulkDialog(initial: string[] = []): Promise<boolean> {
       l: m?.reactions ?? 0,
     };
     act({ t: "manAdd", v }, { quiet: true }); // one line in the activity log for the whole batch (below)
-    added++;
+    if (state.manual.some((x) => x.id === id)) added++; // a full list refuses it
   });
   if (added) {
     const names = go
@@ -415,6 +415,8 @@ export async function fbBulkDialog(initial: string[] = []): Promise<boolean> {
   refreshManual();
   window.dispatchEvent(new Event(LISTS_EVENT));
   const skipped = rows.filter((r) => r.state === "dup").length;
-  toast(`Added ${added} ✓${skipped ? ` — ${skipped} you had already` : ""}. They're under Channels & pages → Facebook.`);
+  if (added < go.length && state.manual.length >= MAX_MANUAL)
+    toastError(`Your Added list is full (${MAX_MANUAL} videos), so ${go.length - added} weren't added. Delete some old ones first.`);
+  else toast(`Added ${added} ✓${skipped ? ` — ${skipped} you had already` : ""}. They're under Channels & pages → Facebook.`);
   return added > 0;
 }

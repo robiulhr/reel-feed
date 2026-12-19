@@ -10,6 +10,7 @@ import {
   type FbPage,
   fromFile,
   isFbId,
+  MAX_MANUAL,
   type ManualVideo,
   mergeInto,
   migrateLocal,
@@ -133,5 +134,18 @@ describe("added Facebook videos", () => {
     expect(pageKey("Boost Marketing")).toBe("fb:boost marketing");
     expect(parse(toPath({ k: "feed", v: "fb1162877719417601" }), "/")).toEqual({ k: "feed", v: "fb1162877719417601" });
     expect(parse("/added", "/")).toEqual({ k: "panel", tab: "added" });
+  });
+});
+
+describe("the Added list size", () => {
+  it("takes more than 3,000 videos (it used to refuse new ones quietly) and stops at its limit", () => {
+    const st = emptyShared();
+    for (let i = 0; i < MAX_MANUAL + 5; i++)
+      applyOp(st, {
+        t: "manAdd",
+        v: { id: String(400000000000 + i), url: "", t: "", note: "", by: "", cats: [], lists: [], lg: "en", at: i, v: 0, l: 0 },
+      });
+    expect(MAX_MANUAL).toBeGreaterThan(3000);
+    expect(st.manual.length).toBe(MAX_MANUAL);
   });
 });
