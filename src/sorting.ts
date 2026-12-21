@@ -6,7 +6,7 @@
 import type { AppApi } from "./app";
 import { catLabel } from "./categories";
 import { pickCategories } from "./catpicker";
-import { btn, el } from "./dom";
+import { btn, el, viewsDate } from "./dom";
 import { isGuessed, videoCats } from "./rank";
 import { act, state } from "./store";
 import { longNow } from "./data";
@@ -64,7 +64,7 @@ export function renderSorting(body: HTMLElement, app: AppApi, rerender: () => vo
     const txt = el("div", "h-txt");
     txt.append(
       el("div", "h-title", s.t),
-      el("div", "ch-note", `${dsOf.get(s)?.channels[s.ch]?.n ?? ""} · ${app.fmt(s.v)} views`),
+      el("div", "ch-note", `${dsOf.get(s)?.channels[s.ch]?.n ?? ""} · ${viewsDate(s)}`),
       el("div", "h-status", `Guess: ${cats.map(catLabel).join(", ") || "none"}`),
     );
     const acts = el("div", "sort-acts");

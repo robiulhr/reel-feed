@@ -15,7 +15,7 @@ import { videoCats } from "./rank";
 import { act, state } from "./store";
 import * as sync from "./sync";
 import type { Channel, Dataset, Short } from "./types";
-import { el, btn } from "./dom";
+import { ago, el, btn } from "./dom";
 import { link } from "./links";
 import { longCardEl } from "./longcard";
 import { toPath } from "./router";
@@ -128,7 +128,7 @@ export function shortGrid(
     img.loading = "lazy";
     img.alt = "";
     app.thumb(img, s.id);
-    const views = el("span", "scard-views", `▶ ${app.fmt(s.v)}`);
+    const views = el("span", "scard-views", `▶ ${app.fmt(s.v)}${s.p ? ` · ${ago(s.p)}` : ""}`);
     card.append(img, views);
     const b = opts.badge?.(s);
     if (b) card.append(el("span", "scard-badge", b));

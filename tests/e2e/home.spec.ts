@@ -16,6 +16,27 @@ async function openHome(page: Page) {
 }
 
 test.describe("Home", () => {
+  test("each Short on Home says when it came out, beside its views", async ({ app: page }) => {
+    await closeTips(page);
+    await openHome(page);
+    await expect(page.locator("#homeRow .home-short-m").first()).toHaveText(/ views · (just now|\d+(m|h|d|mo|y) ago)$/);
+  });
+
+  test("a Short that finishes loading behind Home stays paused (it used to start playing there)", async ({ app: page }) => {
+    await closeTips(page);
+    await expect.poll(() => playing(page)).toBe(true); // the feed is playing
+    await page.locator("#homeBtn").click();
+    await expect(page.locator("#home")).toBeVisible();
+    await expect.poll(() => playing(page)).toBe(false);
+    // the feed's player reports that it started (a slow load finishing after you left the feed)
+    await page.evaluate(() => {
+      const yt = (window as unknown as { __yt: { players: { f: HTMLElement; _set: (s: number) => void }[] } }).__yt;
+      const p = yt.players.find((x) => x.f.closest(".yt-slot")?.classList.contains("on"))!;
+      p._set(1);
+    });
+    await expect.poll(() => playing(page)).toBe(false);
+  });
+
   test("opens with a Shorts row, the long videos and the bottom bar; nothing plays", async ({ app: page }) => {
     await closeTips(page);
     await openHome(page);

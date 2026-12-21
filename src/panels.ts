@@ -9,7 +9,6 @@ import { bindFilterBar, LANG_OPTS, renderFilterBar, WINS } from "./filters";
 import { videoCats, whyOf } from "./rank";
 import { act, persist, state } from "./store";
 import { renderChannelsPanel, showFacebook } from "./channels";
-import { renderUsagePanel } from "./usage";
 import { openSimilar } from "./similar";
 import { renderHistory } from "./history";
 import { renderSorting } from "./sorting";
@@ -207,7 +206,10 @@ export function renderPanel() {
     });
   else if (panelTab === "hidden") renderHidden(body);
   else if (panelTab === "sorting") renderSorting(body, app, () => openPanel("sorting"));
-  else if (panelTab === "api") renderUsagePanel(body, feed.ds, ago);
+  else if (panelTab === "api")
+    void import("./usage").then((m) => {
+      if (panelTab === "api" && mine === drawn) swap(() => m.renderUsagePanel(body, feed.ds, ago));
+    });
   else if (panelTab === "sync") renderSyncPanel(body);
   else if (panelTab === "backups") renderBackups(body);
   else

@@ -5,7 +5,7 @@
  * Loaded only when used (its own file). The data and its rules are in topicdata.ts.
  */
 import type { AppApi } from "./app";
-import { ago, btn, el } from "./dom";
+import { ago, btn, el, viewsDate } from "./dom";
 import { clearDraft, keepDraft } from "./draft";
 import { feed, playList, renderTopic, savedShort } from "./feed";
 import { matchInLibrary, openTopicSearch, suggestWords, textSimilarity } from "./similar";
@@ -133,7 +133,7 @@ function videoRow(app: AppApi, s: Short | undefined, fallback: { id: string; ti:
   txt.append(el("div", "topic-vid-title", s?.t || fallback.ti || "Video"));
   if (s) {
     const maker = s.fb ? (state.fbPages.find((p) => p.key === s.fb!.by)?.name ?? "Facebook") : (app.ds.channels[s.ch]?.n ?? "");
-    txt.append(el("div", "ch-note", [maker, s.v ? `${app.fmt(s.v)} views` : ""].filter(Boolean).join(" · ")));
+    txt.append(el("div", "ch-note", [maker, viewsDate(s)].filter(Boolean).join(" · ")));
   } else txt.append(el("div", "ch-note", "No longer in your library"));
   const note = noteOf(fallback.id).trim();
   if (note) txt.append(el("div", "topic-vid-note", `📝 ${note.replace(/\s+/g, " ").slice(0, 140)}`));

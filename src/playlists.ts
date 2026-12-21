@@ -4,7 +4,7 @@
  * (▲ ▼), removes them and plays them with Repeat list and Shuffle. Loaded only when used.
  */
 import type { AppApi } from "./app";
-import { ago, btn, el } from "./dom";
+import { ago, btn, el, viewsDate } from "./dom";
 import { playList, savedShort } from "./feed";
 import { moved, type Playlist, playOrder, playlistById } from "./playlistdata";
 import { act, persist, state } from "./store";
@@ -245,7 +245,7 @@ function renderDetail(body: HTMLElement, rerender: () => void, app: AppApi, pl: 
     txt.append(el("div", "topic-vid-title", `${i + 1}. ${s?.t || "Video"}`));
     if (s) {
       const maker = s.fb ? (state.fbPages.find((p) => p.key === s.fb!.by)?.name ?? "Facebook") : (app.ds.channels[s.ch]?.n ?? "");
-      txt.append(el("div", "ch-note", [maker, s.v ? `${app.fmt(s.v)} views` : ""].filter(Boolean).join(" · ")));
+      txt.append(el("div", "ch-note", [maker, viewsDate(s)].filter(Boolean).join(" · ")));
     } else txt.append(el("div", "ch-note", "No longer in your library"));
     const acts = el("div", "topic-vid-acts");
     const up = btn("▲", () => {
@@ -321,7 +321,7 @@ function renderSuggestions(body: HTMLElement, rerender: () => void, app: AppApi,
     app.thumb(img, s.id);
     const txt = el("div", "topic-vid-txt");
     txt.append(el("div", "topic-vid-title", s.t));
-    txt.append(el("div", "ch-note", [app.ds.channels[s.ch]?.n ?? "", s.v ? `${app.fmt(s.v)} views` : ""].filter(Boolean).join(" · ")));
+    txt.append(el("div", "ch-note", [app.ds.channels[s.ch]?.n ?? "", viewsDate(s)].filter(Boolean).join(" · ")));
     const add = btn("＋ Add", () => {
       act({ t: "plAdd", id: pl.id, v: s.id, up: now() });
       view.sugg = view.sugg.filter((x) => x.id !== s.id);

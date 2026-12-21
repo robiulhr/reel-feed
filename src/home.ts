@@ -9,7 +9,7 @@
  */
 import { refKey } from "./animref";
 import { loadLong } from "./data";
-import { ago, compact, el } from "./dom";
+import { ago, compact, el, viewsDate } from "./dom";
 import { openChannelOf, setLongSource } from "./explore";
 import { longCardEl } from "./longcard";
 import { app, feed, homeHook, playList, resumeFeed, resumeNote } from "./feed";
@@ -220,7 +220,7 @@ function shortCard(s: Short, i: number): HTMLElement {
   img.loading = "lazy";
   img.decoding = "async";
   thumb(img, s.id);
-  b.append(img, el("span", "home-short-t", s.t), el("span", "home-short-m", `${compact(s.v)} views`));
+  b.append(img, el("span", "home-short-t", s.t), el("span", "home-short-m", viewsDate(s)));
   // (its name is the text on it: title, views)
   return b;
 }

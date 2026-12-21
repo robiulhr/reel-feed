@@ -12,7 +12,7 @@ import type { AppApi } from "./app";
 import { clickable } from "./a11y";
 import { catLabel } from "./categories";
 import { cloudLine } from "./cloud";
-import { ago, btn, compact, el, nowSec } from "./dom";
+import { ago, btn, el, nowSec, viewsDate } from "./dom";
 import { localLog } from "./locallog";
 import { type ActivityEntry, state } from "./store";
 import * as sync from "./sync";
@@ -91,7 +91,7 @@ function look(e: ActivityEntry): { label: string; tone: Tone } {
 function detailOf(s: Short, app: AppApi): string {
   const maker = s.fb?.by ? (state.fbPages.find((p) => p.key === s.fb!.by)?.name ?? "") : (app.ds.channels[s.ch]?.n ?? "");
   const lists = (s.fb?.lists ?? []).map((id) => state.lists.find((l) => l.id === id)?.name).filter(Boolean);
-  return [maker, s.v ? `${compact(s.v)} views` : "", s.k.slice(0, 2).map(catLabel).join(", "), lists.length ? `in ${lists.join(", ")}` : ""]
+  return [maker, viewsDate(s), s.k.slice(0, 2).map(catLabel).join(", "), lists.length ? `in ${lists.join(", ")}` : ""]
     .filter(Boolean)
     .join(" · ");
 }

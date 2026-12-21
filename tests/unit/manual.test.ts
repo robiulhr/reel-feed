@@ -140,11 +140,22 @@ describe("added Facebook videos", () => {
 describe("the Added list size", () => {
   it("takes more than 3,000 videos (it used to refuse new ones quietly) and stops at its limit", () => {
     const st = emptyShared();
-    for (let i = 0; i < MAX_MANUAL + 5; i++)
-      applyOp(st, {
-        t: "manAdd",
-        v: { id: String(400000000000 + i), url: "", t: "", note: "", by: "", cats: [], lists: [], lg: "en", at: i, v: 0, l: 0 },
-      });
+    const vid = (i: number): ManualVideo => ({
+      id: String(400000000000 + i),
+      url: "",
+      t: "",
+      note: "",
+      by: "",
+      cats: [],
+      lists: [],
+      lg: "en",
+      at: i,
+      v: 0,
+      l: 0,
+    });
+    // filled straight in up to just under the limit (adding 6,000 one by one is slow), then added the usual way
+    st.manual = Array.from({ length: MAX_MANUAL - 3 }, (_, i) => vid(i)).reverse();
+    for (let i = MAX_MANUAL - 3; i < MAX_MANUAL + 5; i++) applyOp(st, { t: "manAdd", v: vid(i) });
     expect(MAX_MANUAL).toBeGreaterThan(3000);
     expect(st.manual.length).toBe(MAX_MANUAL);
   });

@@ -44,3 +44,7 @@ export const fmtTime = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor
 
 /** Element by id (the page's fixed layout in index.html). */
 export const byId = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+
+/** "1.2M views · 3mo ago": a video's views and when it came out (one you added from Facebook: when you added it). */
+export const viewsDate = (s: { v: number; p: number; fb?: unknown }) =>
+  [s.v ? `${compact(s.v)} views` : "", s.p ? `${s.fb ? "added " : ""}${ago(s.p)}` : ""].filter(Boolean).join(" · ");

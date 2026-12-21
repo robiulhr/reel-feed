@@ -183,9 +183,16 @@ async function boot() {
   window.setTimeout(warnIfTokenExpiring, 5000); // early warning before the GitHub token expires
   applyNetwork();
 
-  // Continue where you left off
+  // Continue where you left off (not when Most viewed just said where it carried on from: that note keeps its Start over button)
   const last = state.hist[0];
-  if (!linked && last && nowSec() - last.at < 24 * 3600 && last.f < 0.9 && last.id !== feed.cur?.id) {
+  if (
+    !linked &&
+    last &&
+    nowSec() - last.at < 24 * 3600 &&
+    last.f < 0.9 &&
+    last.id !== feed.cur?.id &&
+    !document.getElementById("toast")?.textContent?.includes("Continuing from #")
+  ) {
     const s = savedShort(last.id);
     if (s) toast(`Continue “${s.t.slice(0, 40)}${s.t.length > 40 ? "…" : ""}”?`, { label: "Resume", run: () => playNow(s) }, 7000);
   }
