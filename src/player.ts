@@ -55,7 +55,8 @@ export const pool = new PlayerPool(
   {
     onPlaying() {
       // a Short that finishes loading (or carries on) while Home, a menu page, a channel or a long video is on top stays quiet
-      if (document.querySelector("#home:not([hidden]), #panel:not([hidden]), #page:not([hidden]), #watch:not([hidden])")) return void pool.pause();
+      if (document.querySelector("#home:not([hidden]), #panel:not([hidden]), #page:not([hidden]), #watch:not([hidden])"))
+        return void pool.pause();
       // (again after buffering: keep counting from when it started)
       if (!warmed) {
         warmed = true;
