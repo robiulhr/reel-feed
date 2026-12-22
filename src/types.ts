@@ -34,6 +34,9 @@ export interface Short {
   g: boolean; // categories guessed from the channel (the video's own text said nothing)
   fb?: { url: string; note: string; lists: string[]; by: string }; // a Facebook video you added (id "fb…"; p = when added, v/l = views/reactions then)
   d?: number; // length in seconds — only on long videos (long.json); Shorts don't have it
+  dy?: string[]; // special days it's about, judged at the data refresh (days/); missing = old data or Facebook: the calendar's words decide
+  ad?: string; // ad type (Famous Brand Ads videos)
+  lq?: 1; // the days / ad type were a guess (the model wasn't sure)
 }
 
 /** One Shorts refresh and the YouTube API units it spent (written by scripts/fetch.ts). */

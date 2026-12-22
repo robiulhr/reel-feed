@@ -37,7 +37,8 @@ export function probability(m: Model, feats: string[]): number {
 }
 
 /** Learns a binary model (class-balanced, L2). rows: features + 0/1. Deterministic. */
-export function fit(rows: { f: string[]; y: 0 | 1 }[], epochs = 25, lr = 0.2, l2 = 1e-5): Model {
+/** maxW caps how much more a rare "yes" example counts than a "no" (Infinity = fully balanced). */
+export function fit(rows: { f: string[]; y: 0 | 1 }[], epochs = 25, lr = 0.2, l2 = 1e-5, maxW = Infinity): Model {
   let seed = 4242;
   const rnd = () => {
     seed = (seed * 1103515245 + 12345) & 0x7fffffff;
@@ -46,8 +47,8 @@ export function fit(rows: { f: string[]; y: 0 | 1 }[], epochs = 25, lr = 0.2, l2
   const W = new Map<string, number>();
   let b = 0;
   const pos = rows.filter((r) => r.y).length / rows.length || 0.5;
-  const wp = 0.5 / pos;
   const wn = 0.5 / (1 - pos || 0.5);
+  const wp = Math.min(0.5 / pos, wn * maxW);
   const order = rows.map((_, i) => i);
   for (let e = 0; e < epochs; e++) {
     for (let i = order.length - 1; i > 0; i--) {

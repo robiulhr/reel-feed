@@ -263,6 +263,16 @@ Change the grouping in `GROUPS` / `group:` in `src/categories.ts`. The library f
 
 **Adding/renaming a keyword**: edit `LEX` in `src/classify.ts` (`~word` = weak hit, `=word` = whole word only), then `npm test`.
 
+## 5b. Special days and ad types — `src/calendar.ts`, `src/days.ts`, `days/`, `scripts/labelmodel.ts`
+
+**The calendar** (📅 Days chip): Global days (international + Bangladesh) and a Brand calendar (sale days, seasons; product types) shown in the Famous Brand Ads topic. Each day knows when to start preparing.
+
+**Which videos are about a day** is judged at every data refresh, not by matching exact words: a New Year video can say "set your year's rules" and nothing else.
+- `days/ai-labels.json`: a one-off AI pass (Dec 2026) read 5,677 videos (title, description, tags, posting date) and labelled their special days, and the ad type of Famous Brand Ads videos. Hand-check: ~95% right for days, ~80% for ad types. Used as-is for those videos.
+- `days/model.json`: small yes/no models learned from those labels (`npm run train:labels`, ~2 min; prints its accuracy on videos it didn't see). `scripts/fetch.ts` and `fetchlong.ts` use them for every other video, new channels included: no AI, no API cost. A day only when the video's words or posting date point to it and the model is 80%+ sure (Dec 2026: finds ~3 in 4, ~1 in 10 wrong). Days with too few examples, and the weekly ones, use the calendar's own words. Ad types from the model are often guesses (~55% right).
+- The data files carry it as the video's last field: `"ny,eidf?|funny"` (days | ad type; `?` = a guess). Facebook videos and older data files: the calendar's words decide (`isAbout` in `src/calendar.ts`).
+- To improve it: add or fix labels in `days/ai-labels.json`, run `npm run train:labels`, commit both files.
+
 ## 6. How sync works (`src/sync.ts`, `worker/src/index.ts`)
 
 - Each device logs in **once** (Menu → Sync) with `APP_PASSWORD`. The Worker returns a signed **session valid 180 days**; the device stores only that, never the password or GitHub token.

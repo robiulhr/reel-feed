@@ -21,6 +21,7 @@ import { fileURLToPath } from "node:url";
 import { CAT_IDS, type CatId, detectLang, LANG_CODES, normCats } from "../src/categories";
 import { channelNoise, channelPrior, ownBrand, pickCats, type Prior, type Scores, textScores } from "../src/classify";
 import { isoSeconds } from "./duration";
+import { labelFor, loadLabels } from "./labelmodel";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const ENV_FILE = join(ROOT, ".env");
@@ -323,8 +324,20 @@ async function main() {
 
   // 3. Score, sort into categories and write the website file
   const outChannels: Record<string, unknown>[] = [];
-  const rows: { id: string; ch: number; v: LongVideo; o: number; e: number; tr: number; k: number[]; lg: number; g: boolean }[] = [];
+  const rows: {
+    id: string;
+    ch: number;
+    v: LongVideo;
+    o: number;
+    e: number;
+    tr: number;
+    k: number[];
+    lg: number;
+    g: boolean;
+    lab: string;
+  }[] = [];
   let guessed = 0;
+  const labels = loadLabels(ROOT);
 
   for (const { c, info, id } of active) {
     const state = cache.channels[c.handle];
@@ -402,6 +415,7 @@ async function main() {
         k: sorted.cats.map((k) => CAT_IDS.indexOf(k)),
         lg: LANG_CODES.indexOf(langs.get(s.id) ?? "en"),
         g: sorted.guessed,
+        lab: labelFor(labels.model, labels.ai[s.id], s.v, sorted.cats.includes("brandads")),
       });
     }
   }
@@ -410,7 +424,7 @@ async function main() {
   const eP = percentiles(rows.map((r) => r.e));
   const tP = percentiles(rows.map((r) => r.tr));
   // [id, channel, title, published, views, likes, comments, outlier, engagement, trending, relevance,
-  //  categories, language, guessed, length in seconds]
+  //  categories, language, guessed, length in seconds, special days | ad type (only when there are some)]
   const videos = rows.map((r, i) => [
     r.id,
     r.ch,
@@ -427,9 +441,13 @@ async function main() {
     r.lg,
     r.g ? 1 : 0,
     r.v.dur,
+    ...(r.lab ? [r.lab] : []),
   ]);
   mkdirSync(OUT_DIR, { recursive: true });
-  writeFileSync(OUT_FILE, JSON.stringify({ generatedAt: now, units, cats: CAT_IDS, langs: LANG_CODES, channels: outChannels, videos }));
+  writeFileSync(
+    OUT_FILE,
+    JSON.stringify({ generatedAt: now, units, lab: labels.made, cats: CAT_IDS, langs: LANG_CODES, channels: outChannels, videos }),
+  );
   console.log(
     `\nDone in ${((Date.now() - t0) / 1000).toFixed(1)}s — ${videos.length} long videos from ${outChannels.length} channels written to public/data/long.json (${guessed} categories guessed from the channel)`,
   );

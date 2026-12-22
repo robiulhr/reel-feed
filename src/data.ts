@@ -8,7 +8,7 @@
  */
 import { BASE } from "./router";
 import { CAT_IDS, type CatId, detectLang, isCat, LANG_CODES, type Lang, normCats } from "./categories";
-import type { Channel, Dataset } from "./types";
+import type { Channel, Dataset, Short } from "./types";
 
 const DB = "ecomgy-reel-feed";
 const STORE = "kv";
@@ -54,6 +54,7 @@ export interface RawData {
   usage?: any[];
   cats?: string[]; // category list the video/channel indexes refer to (missing in data from before categories)
   langs?: string[];
+  lab?: string; // the special-days model the refresh used (then every video has its days, even none)
   channels: any[];
   videos: any[][];
 }
@@ -105,7 +106,18 @@ export function parse(raw: RawData): Dataset {
           }
         : { k: channels[a[1]]?.cats ?? [], lg: detectLang(a[2], "", channels[a[1]]?.bn), g: true }),
       ...(typeof a[14] === "number" && a[14] > 0 ? { d: a[14] } : {}), // long videos carry their length
+      ...(raw.lab ? label(a[15]) : {}),
     })),
+  };
+}
+
+/** "ny,eidf?|funny" → days, ad type, and whether it was a guess. */
+function label(s: unknown): Pick<Short, "dy" | "ad" | "lq"> {
+  const [d = "", a = ""] = typeof s === "string" ? s.split("|") : [];
+  return {
+    dy: d.replace("?", "").split(",").filter(Boolean),
+    ...(a ? { ad: a.replace("?", "") } : {}),
+    ...(/\?/.test(`${d}${a}`) ? { lq: 1 as const } : {}),
   };
 }
 

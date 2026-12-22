@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DAYS, dayTest, hotDays, inCal, isAbout, nextOf, spans, today0 } from "../../src/calendar";
+import { parse } from "../../src/data";
 import type { Short } from "../../src/types";
 
 const day = (id: string) => DAYS.find((d) => d.id === id)!;
@@ -84,5 +85,23 @@ describe("special days: Facebook videos", () => {
     expect(isAbout(day("ny"), s)).toBe(true);
     expect(dayTest(["ny"], true, today0(at(2026, 12, 22)))(s)).toBe(true);
     expect(isAbout(day("ny"), v("New year campaign ideas", 2026, 8, 1))).toBe(false); // YouTube: posted in August
+  });
+});
+
+describe("special days: judged at the data refresh", () => {
+  it("the refresh's days win over the words, both ways", () => {
+    const party = { ...v("Our team's night out 🎉", 2026, 12, 31), dy: ["ny"] }; // no New Year words at all
+    expect(isAbout(day("ny"), party)).toBe(true);
+    const notIt = { ...v("Happy New Year sale tips", 2026, 12, 28), dy: [] }; // the model said no
+    expect(isAbout(day("ny"), notIt)).toBe(false);
+    expect(isAbout(day("ny"), v("Happy New Year sale tips", 2026, 12, 28))).toBe(true); // old data: the words decide
+  });
+  it("reads the label from the data file", () => {
+    const row = (lab?: string) => ["a", 0, "t", 1, 0, 0, 0, 0, 0, 0, 0, [], 0, 0, 0, ...(lab ? [lab] : [])];
+    const raw = { generatedAt: 1, lab: "2026-12-22", cats: [], langs: ["en"], channels: [{ h: "x", n: "x", cats: [] }] };
+    const out = parse({ ...raw, videos: [row("ny,eidf?|funny"), row()] }).videos;
+    expect(out[0]).toMatchObject({ dy: ["ny", "eidf"], ad: "funny", lq: 1 });
+    expect(out[1].dy).toEqual([]); // judged: no day
+    expect(parse({ ...raw, lab: undefined, videos: [row()] }).videos[0].dy).toBeUndefined(); // before the engine
   });
 });

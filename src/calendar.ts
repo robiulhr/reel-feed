@@ -558,9 +558,10 @@ function near(d: Day, p: number, before: number, after: number, until?: number) 
     }
   return false;
 }
-/** The title / caption is about the day (generic words like "eid" only when posted up to 45 days before it).
+/** Judged at the data refresh where it ran (s.dy). Otherwise: the title / caption is about the day (generic words like "eid" only when posted up to 45 days before it).
  * A Facebook video only has the date you added it, not when it was posted: no date check for it. */
 export function isAbout(d: Day, s: Short) {
+  if (s.dy) return s.dy.includes(d.id); // judged at the data refresh from the title, description, tags and date
   const t = textOf(s);
   if (d.strong?.test(t)) return true;
   return !!d.near?.test(t) && (!!s.fb || near(d, s.p * 1000, 45, 7));

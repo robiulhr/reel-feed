@@ -18,7 +18,8 @@
     "check:extension": "node scripts/check-extension.mjs",
     "test:all": "npm run lint && npm run typecheck && npm test && npm run test:e2e",
     "lint": "biome check",
-    "format": "biome check --write"
+    "format": "biome check --write",
+    "train:labels": "tsx scripts/train-labels.ts"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.0",

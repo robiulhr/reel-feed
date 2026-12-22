@@ -20,6 +20,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { labelFor, loadLabels } from "./labelmodel";
 import { CAT_IDS, type CatId, detectLang, type GroupId, groupOf, LANG_CODES, normCats } from "../src/categories";
 import { channelNoise, channelPrior, ownBrand, pickCats, type Prior, type Scores, textScores, withAiLabel } from "../src/classify";
 
@@ -539,11 +540,13 @@ async function main() {
     k: number[]; // category indexes, main first
     lg: number; // language index
     g: boolean; // categories guessed (nothing in the video's own text)
+    lab: string; // special days | ad type (days/: the AI's label, else the built-in model's)
   }[] = [];
   const sortStats = { confident: 0, ai: 0, guessed: 0, none: 0 };
   let pruned = 0;
   const aiCats: Record<string, string> = existsSync(AI_FILE) ? (JSON.parse(readFileSync(AI_FILE, "utf8")).cats ?? {}) : {};
   const noShorts: string[] = [];
+  const labels = loadLabels(ROOT);
 
   for (const c of list) {
     const ch = cache.channels[c.handle];
@@ -660,6 +663,7 @@ async function main() {
         k: sorted.cats.map((c) => CAT_IDS.indexOf(c)),
         lg: LANG_CODES.indexOf(langs.get(s.id) ?? "en"),
         g: sorted.guessed,
+        lab: labelFor(labels.model, labels.ai[s.id], s.v, sorted.cats.includes("brandads")),
       });
     }
   }
@@ -673,7 +677,7 @@ async function main() {
   const eP = percentiles(rows.map((r) => r.e));
   const tP = percentiles(rows.map((r) => r.tr));
   // [id, channel, title, published, views, likes, comments, outlier, engagement, trending, relevance,
-  //  categories, language, guessed]
+  //  categories, language, guessed, (0 = no length: Shorts), special days | ad type (only when there are some)]
   const videos = rows.map((r, i) => [
     r.id,
     r.ch,
@@ -689,12 +693,17 @@ async function main() {
     r.k,
     r.lg,
     r.g ? 1 : 0,
+    ...(r.lab ? [0, r.lab] : []),
   ]);
+  const withLab = rows.filter((r) => r.lab).length;
+  console.log(
+    `Special days / ad types: ${withLab} of ${rows.length} Shorts have some (${labels.made === "words" ? "calendar words only: no days/model.json" : `model of ${labels.made}`})`,
+  );
 
   mkdirSync(OUT_DIR, { recursive: true });
   const usage = recordUsage(true);
   const lists = { cats: CAT_IDS, langs: LANG_CODES };
-  writeFileSync(OUT_FILE, JSON.stringify({ generatedAt: now, units, usage, ...lists, channels: outChannels, videos }));
+  writeFileSync(OUT_FILE, JSON.stringify({ generatedAt: now, units, usage, ...lists, lab: labels.made, channels: outChannels, videos }));
 
   // Small files for a fast first start on weak networks:
   //  meta.json    — "is there newer data?" check (~200 bytes)
