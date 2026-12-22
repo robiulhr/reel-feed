@@ -117,6 +117,23 @@ test.describe("Home", () => {
     expect(await playing(page)).toBe(false);
   });
 
+  test("phone: the quick-filter chips get a line of their own; what's switched on comes first", async ({ app: page }) => {
+    await closeTips(page);
+    await openHome(page);
+    const chips = page.locator("#chips");
+    const vw = page.viewportSize()!.width;
+    expect((await chips.boundingBox())!.width).toBeGreaterThan(vw * 0.8); // never squeezed beside the buttons
+    await expect(chips.getByRole("button", { name: "All categories", exact: true })).toHaveCount(0); // nothing to clear yet
+    await chips.locator("button[data-group][aria-pressed='false']").last().click();
+    await expect(chips.locator("button").first()).toHaveAttribute("aria-pressed", "true");
+    await expect(chips.getByRole("button", { name: "All categories", exact: true })).toBeVisible();
+    // source + size: one chip on Home too, that opens them
+    await page.locator("#mixChip").click();
+    await expect(page.locator("#mix").getByRole("button", { name: "Facebook", exact: true })).toBeVisible();
+    await page.keyboard.press("Escape");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  });
+
   test("the For You / Trending / Most viewed… tabs and the views filter are on Home too, and change what it shows", async ({
     app: page,
   }) => {

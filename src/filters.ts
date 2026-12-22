@@ -229,10 +229,13 @@ export function renderFilterBar() {
     if (aria) b.setAttribute("aria-label", aria);
     return b;
   };
+  // what's switched on comes first, so it's always in view on a phone; then the rest to pick from
   const out: HTMLElement[] = [];
-  out.push(chip("All", { cat: "" }, !state.cats.length, "All categories"));
-  // 📅 Days and the major days coming up (once the calendar has loaded)
-  if (dayHook.chips) out.push(...dayHook.chips());
+  const rest: HTMLElement[] = [];
+  // "All" clears the topics, so it's only there when some are picked
+  if (state.cats.length) rest.push(chip("All", { cat: "" }, false, "All categories"));
+  // 📅 Days and the major days coming up (once the calendar has loaded); picked days count as switched on
+  if (dayHook.chips) for (const b of dayHook.chips()) (b.classList.contains("on") ? out : rest).push(b);
   else void loadDays();
   // your channel lists (Competitors, Inspiration…): each is a feed of its own
   const curList = state.list ? listById(state.list) : undefined;
@@ -258,7 +261,7 @@ export function renderFilterBar() {
       ),
     );
   }
-  for (const l of state.lists) if (l !== curList && listSize(l)) out.push(chip(listLabel(l), { list: l.id }, false, `${l.name} feed`));
+  for (const l of state.lists) if (l !== curList && listSize(l)) rest.push(chip(listLabel(l), { list: l.id }, false, `${l.name} feed`));
   if (state.win !== "all") out.push(chip(`${winLabel(state.win)} ✕`, { clear: "win" }, true, `${winLabel(state.win)}. Remove`));
   if (state.minV || state.maxV)
     out.push(chip(`${viewsLabel(state.minV, state.maxV)} ✕`, { clear: "minV" }, true, `${viewsLabel(state.minV, state.maxV)}. Remove`));
@@ -274,7 +277,8 @@ export function renderFilterBar() {
       for (const c of groupCats(g.id).filter((x) => state.cats.includes(x)))
         out.push(chip(catInfo(c)!.short, { cat: c }, true, catInfo(c)!.label));
   }
-  const room = Math.max(0, QUICK - (out.length - 1));
+  out.push(...rest);
+  const room = Math.max(0, QUICK - (out.length - (state.cats.length ? 1 : 0)));
   for (const g of quickOrder.filter((x) => groupState(state.cats, x) === "none").slice(0, room)) {
     const info = GROUPS.find((x) => x.id === g)!;
     out.push(chip(`${info.icon} ${info.label}`, { group: g }, false, info.label));

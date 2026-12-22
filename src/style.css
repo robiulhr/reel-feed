@@ -5210,7 +5210,7 @@ a,
     flex: 1;
     min-width: 0;
   }
-  .is-home .row2 .scroll-arrow {
+  .row2 .scroll-arrow {
     display: none; /* a finger scrolls the chips */
   }
   .is-home .row1 #searchBtn {
@@ -5686,7 +5686,8 @@ a.hl-ch:hover {
     position: relative;
     z-index: 40;
   }
-  .layout:not(.is-home) .top.mix-open .mix {
+  .layout:not(.is-home) .top.mix-open .mix,
+  .is-home .top.mix-open .mix {
     display: flex;
     flex-direction: column;
     align-items: flex-start;
@@ -5714,9 +5715,27 @@ a.hl-ch:hover {
     flex-basis: 100%;
   }
 }
+/* phones: the quick-filter chips never get squeezed. Filters is just ⚙ and its count; on Home the
+   source + size buttons fold into one chip (as in the player) and the chips get a line of their own */
 @media (max-width: 699px) {
   .is-home .top {
     flex-wrap: wrap;
+    row-gap: 8px;
+  }
+  .filt-txt,
+  .is-home .mix {
+    display: none;
+  }
+  .chips button {
+    min-height: 32px;
+  }
+  .is-home .mix-chip {
+    display: inline-flex;
+    order: 1;
+  }
+  .is-home .row2 .scroll-wrap {
+    order: 9;
+    flex-basis: 100%;
   }
 }
 @media (max-width: 479px) {
