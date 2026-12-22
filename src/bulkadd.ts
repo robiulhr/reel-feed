@@ -38,6 +38,25 @@ export function linksIn(text: string): string[] {
   return out;
 }
 
+/** What the browser extension saw on your Facebook tab ("#add=ids&v=id:views,…&pn=page name&pu=page link"):
+ *  the views Facebook shows you, and the page when they came from its Reels tab. Freed's own lookup often
+ *  gets neither (Facebook shows its server a bare page), so these come first. */
+export interface AddHints {
+  page?: { name: string; path: string };
+  views: Map<string, number>;
+}
+export function hintsOf(hash: string): AddHints {
+  const q = new URLSearchParams(hash.replace(/^#add=[^&]*&?/, ""));
+  const views = new Map<string, number>();
+  for (const p of (q.get("v") ?? "").split(",")) {
+    const [id, n] = p.split(":");
+    if (/^\d+$/.test(id) && Number(n) > 0 && Number(n) < 5e9) views.set(id, Math.round(Number(n)));
+  }
+  const name = (q.get("pn") ?? "").trim().slice(0, 120);
+  const url = /^https:\/\/([\w-]+\.)?facebook\.com(\/.*)$/i.exec(q.get("pu") ?? "");
+  return { page: name ? { name, path: url?.[2] ?? "" } : undefined, views };
+}
+
 /** The caption without the title it starts with (the title is shown above it). */
 function descOf(m: FbMeta): string {
   const cap = (m.caption ?? "").trim();
@@ -55,6 +74,7 @@ interface Row {
   cats: CatId[];
   lists: Set<string>;
   open: boolean; // its own categories & lists editor is showing
+  tab?: boolean; // views or page came from your Facebook tab (through the extension)
   el: HTMLElement;
 }
 
@@ -83,7 +103,7 @@ function listChips(on: Set<string>, label: string, onChange: (id: string, now: b
   return row;
 }
 
-export async function fbBulkDialog(initial: string[] = []): Promise<boolean> {
+export async function fbBulkDialog(initial: string[] = [], hints: AddHints = { views: new Map() }): Promise<boolean> {
   const box = el("div", "fbadd fbbulk");
   const area = el("textarea", "ch-search fb-note");
   area.rows = 4;
@@ -220,7 +240,12 @@ export async function fbBulkDialog(initial: string[] = []): Promise<boolean> {
         : r.state === "err"
           ? `${r.error ?? "Couldn't look it up"}${r.id ? " — it can still be added" : ""}`
           : r.state === "ok" && m
-            ? [m.page?.name, m.views ? `${compact(m.views)} views` : "", m.reactions ? `${compact(m.reactions)} reactions` : ""]
+            ? [
+                m.page?.name,
+                m.views ? `${compact(m.views)} views` : "",
+                m.reactions ? `${compact(m.reactions)} reactions` : "",
+                r.tab ? "from your Facebook tab" : "",
+              ]
                 .filter(Boolean)
                 .join(" · ")
             : "";
@@ -304,7 +329,20 @@ export async function fbBulkDialog(initial: string[] = []): Promise<boolean> {
       r.state = "err";
       r.error = res.error;
       r.pick = !!r.id;
+      if (r.id)
+        fromTab(r, {
+          id: r.id,
+          url: r.link.split("?")[0],
+          title: "",
+          caption: "",
+          views: 0,
+          reactions: 0,
+          page: null,
+          embeddable: true,
+          cats: [],
+        });
     } else {
+      fromTab(r, res);
       r.meta = res;
       r.id = res.id;
       r.cats = (res.cats ?? []).filter((c): c is CatId => isCat(c)); // its guess; change it if you like
@@ -319,6 +357,15 @@ export async function fbBulkDialog(initial: string[] = []): Promise<boolean> {
     }
     draw(r);
     update();
+  }
+
+  /** What the extension saw on your Facebook tab goes first: the views Facebook shows you, and the page. */
+  function fromTab(r: Row, m: FbMeta) {
+    const v = hints.views.get(m.id);
+    if (v) m.views = v;
+    if (hints.page) m.page = hints.page;
+    r.tab = !!(v || hints.page);
+    r.meta = m;
   }
 
   async function start() {

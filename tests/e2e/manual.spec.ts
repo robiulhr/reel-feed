@@ -538,4 +538,53 @@ test.describe("Facebook videos you add by link", () => {
     expect(await listOf("Reel 2222222222")).toBe("true");
     expect(await listOf("Reel 4444444444")).toBe("false");
   });
+  test("from the extension: the views and page it saw come first; ↻ Refresh from Facebook fills in and raises the views", async ({
+    app: page,
+  }) => {
+    let answer = { views: 9000, title: "", page: null as null | { name: string; path: string } }; // Facebook's bare answer to the server
+    await page.route("**/api/fb/meta**", (r) => {
+      const link = new URL(r.request().url()).searchParams.get("url") ?? "";
+      const id = link.split("/reel/")[1]?.split("/")[0] ?? "0";
+      return r.fulfill({ json: { ...META, id, url: `https://www.facebook.com/reel/${id}/`, caption: "", cats: [], ...answer } });
+    });
+    await closeTips(page);
+    await goTo(page, "/");
+    await goTo(
+      page,
+      `/added#add=5555555555&v=5555555555:2400000&pn=${encodeURIComponent("Shop Up")}&pu=${encodeURIComponent("https://www.facebook.com/shopup/")}`,
+    );
+    const dlg = page.locator(".dlg");
+    const row = dlg.locator(".fbbulk-row");
+    await expect(row).toContainText("Shop Up · 2.4M views · 1.1K reactions · from your Facebook tab");
+    await row.getByRole("button", { name: /^Change categories and lists/ }).click();
+    await row
+      .locator(".catpick")
+      .getByRole("button", { name: /^Sales & Customers/ })
+      .click();
+    await dlg.getByRole("button", { name: "Add 1" }).click();
+    await expect(dlg).toBeHidden();
+    const card = page.locator(".fb-card");
+    await expect(card).toContainText("Shop Up");
+
+    // later: Facebook has more to say about it
+    answer = { views: 3_100_000, title: "Why price wars kill shops", page: { name: "ShopUp BD", path: "/shopupbd" } };
+    await card.getByRole("button", { name: "✎ Edit" }).click();
+    await dlg.getByRole("button", { name: "Refresh this video's details from Facebook" }).click();
+    const st = dlg.locator(".fb-refresh .fb-status");
+    await expect(st).toContainText("Updated: title filled in · views 2.4M → 3.1M. Press Save to keep it.");
+    await expect(dlg.getByPlaceholder("What it is, e.g. Ghorerbazar Eid offer ad")).toHaveValue("Why price wars kill shops");
+    await st.getByRole("button", { name: "Use Facebook's page: ShopUp BD" }).click(); // a different page is offered, not forced
+    await expect(dlg.getByPlaceholder("Facebook page or person")).toHaveValue("ShopUp BD");
+    await dlg.getByRole("button", { name: "Save" }).click();
+    await expect(dlg).toBeHidden();
+    await expect(card).toContainText("Why price wars kill shops");
+    await expect(card).toContainText("ShopUp BD");
+    await expect(card).toContainText("3.1M");
+
+    // a lower number from Facebook never replaces yours
+    answer = { ...answer, views: 500 };
+    await card.getByRole("button", { name: "✎ Edit" }).click();
+    await dlg.getByRole("button", { name: "Refresh this video's details from Facebook" }).click();
+    await expect(st).toContainText("Facebook said 500 views, lower than yours, so yours stay");
+  });
 });

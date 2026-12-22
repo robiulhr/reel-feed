@@ -210,7 +210,7 @@ test.describe("extension side panel: which reels are already added", () => {
     await expect(page.locator("#thisReel")).toBeVisible();
     await expect(page.locator("#list li")).toHaveCount(0);
     await page.locator("#thisReelBtn").click();
-    expect(await page.evaluate(() => (window as any).__created)).toEqual([`${APP}added#add=123456789012345`]);
+    await expect.poll(() => page.evaluate(() => (window as any).__created)).toEqual([`${APP}added#add=123456789012345`]); // (no views on the page to pass on)
     await setLibrary(page, ["123456789012345"]);
     await expect(page.locator("#thisReelBtn")).toBeDisabled();
     await expect(page.locator("#thisReelBtn")).toHaveText("Already added");
@@ -344,7 +344,10 @@ test.describe("extension side panel: which reels are already added", () => {
     await page.locator("#sendBtn").click();
     const urls = await page.evaluate(() => (window as any).__created);
     expect(urls).toHaveLength(1);
-    expect(urls[0]).toBe(`${APP}added#add=${[IDS[0], IDS[2], IDS[4]].join(",")}`);
+    // with what this tab shows that Freed's own lookup often can't get: each reel's views, and whose Reels tab it is
+    expect(urls[0]).toBe(
+      `${APP}added#add=${[IDS[0], IDS[2], IDS[4]].join(",")}&v=${IDS[0]}:10000,${IDS[2]}:30000,${IDS[4]}:50000&pn=Nike&pu=${encodeURIComponent("https://www.facebook.com/nike/")}`,
+    );
   });
 
   test("Select top 60 new picks only reels that aren't added yet, most viewed first", async ({ page }) => {

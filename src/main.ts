@@ -75,6 +75,7 @@ function onSyncUpdate() {
 
 async function boot() {
   const addAtStart = addLinksOf(location.hash); // read before the router rewrites the address
+  const addHashAtStart = location.hash; // (with what the extension saw: views, the page)
   const viewsAtStart = viewsOf(location.hash); // "#views=…" from the extension: raise a reel's saved views
   initControls();
   initGestures();
@@ -163,7 +164,7 @@ async function boot() {
   }
   document.documentElement.classList.remove("boot-home");
   if (opened.k !== "feed" && !startHome) applyCurrent(); // opened on a menu page / channel / More like this
-  if (addAtStart.length) void openBulkAdd(addAtStart); // opened from the browser extension
+  if (addAtStart.length) void openBulkAdd(addAtStart, addHashAtStart); // opened from the browser extension
   if (viewsAtStart.length) void import("./viewsreview").then((m) => m.reviewViews(viewsAtStart)); // shows what would change; you confirm
   startExtBridge(); // tells the extension which Facebook videos you already have (and answers its hello)
   window.addEventListener("hashchange", () => {
@@ -209,7 +210,7 @@ async function boot() {
 
 /** "#add=id,id,…" (from the browser extension, or a shared link): add those Facebook videos. */
 function addLinksOf(hash: string): string[] {
-  const m = /^#add=(.+)$/.exec(hash);
+  const m = /^#add=([^&]+)/.exec(hash); // ("&v=…&pn=…" after it: what the extension saw, read in bulkadd.ts)
   if (!m) return [];
   let raw = m[1];
   try {
@@ -224,10 +225,11 @@ function addLinksOf(hash: string): string[] {
 
 /** The app is already open and the address changes to "#add=…". */
 function openAddLink() {
-  const links = addLinksOf(location.hash);
-  if (!location.hash.startsWith("#add=")) return;
+  const hash = location.hash;
+  const links = addLinksOf(hash);
+  if (!hash.startsWith("#add=")) return;
   history.replaceState(history.state, "", location.pathname + location.search);
-  if (links.length) void openBulkAdd(links);
+  if (links.length) void openBulkAdd(links, hash);
 }
 
 // Keep the app on the device (opens instantly, works offline). Only in the built site.

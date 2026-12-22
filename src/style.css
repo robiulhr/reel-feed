@@ -5548,3 +5548,13 @@ a.hl-ch:hover {
   flex: 1 1 100%;
   font-size: 13px;
 }
+.fb-refresh {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 4px 0 10px;
+}
+.fb-refresh .fb-status .btn {
+  margin: 6px 6px 0 0;
+}

@@ -597,7 +597,7 @@ function renderSheetFor(s: Short) {
   const open = b("open");
   if (open) open.textContent = fb ? "↗ Open video on Facebook" : "↗ Open on YouTube";
   const fix = b("fixcat");
-  if (fix) fix.textContent = fb ? "✎ Edit this video (title, note, categories…)" : "🏷 Wrong category?";
+  if (fix) fix.textContent = fb ? "✎ Edit or ↻ refresh this video (title, views, page…)" : "🏷 Wrong category?";
   const pageBtn = b("fbpage");
   if (pageBtn) pageBtn.hidden = !page?.url;
   const del = b("fbdel");

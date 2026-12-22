@@ -463,14 +463,10 @@ $("gridViewsBtn").onclick = () => {
   chrome.tabs.create({ url: `${APP}added#views=${list}` }); // Freed raises the saved numbers (never lowers them) and offers one Undo
 };
 
-let readFor = ""; // the reel whose page was already read for a views number
-/** Looks once at the reel's own page for "… views" / "… plays" and puts it in the box (you can change it). Reads, never writes. */
-async function readViewsFromPage(id) {
-  readFor = id;
-  const input = $("thisViewsInput");
-  input.value = "";
+/** The "… views" / "… plays" number shown on the reel's own page (0 if it can't be read). Reads, never writes. */
+async function viewsOnPage() {
   try {
-    if (tabId == null) return;
+    if (tabId == null) return 0;
     const [res] = await chrome.scripting.executeScript({
       target: { tabId },
       func: () => {
@@ -478,11 +474,30 @@ async function readViewsFromPage(id) {
         return m ? m[1] : "";
       },
     });
-    const n = parseCount(res?.result);
-    if (n > 0 && thisReel === id && !input.value) input.value = compact(n);
+    return parseCount(res?.result);
   } catch {
-    /* the page can't be read: type the number yourself */
+    return 0; // the page can't be read
   }
+}
+
+/** What this tab knows that Freed's own lookup often can't get (Facebook shows its server a bare page):
+ *  the views on each reel and, on a page's Reels tab, whose page it is. Added to the "#add=" hand-over. */
+function handOver(ids, views, page) {
+  const v = ids.filter((id) => views[id] > 0).map((id) => `${id}:${views[id]}`);
+  let h = `#add=${ids.join(",")}`;
+  if (v.length) h += `&v=${v.join(",")}`;
+  if (page?.name) h += `&pn=${encodeURIComponent(page.name)}&pu=${encodeURIComponent(page.url || "")}`;
+  return `${APP}added${h}`;
+}
+
+let readFor = ""; // the reel whose page was already read for a views number
+/** Looks once at the reel's own page for "… views" / "… plays" and puts it in the box (you can change it). Reads, never writes. */
+async function readViewsFromPage(id) {
+  readFor = id;
+  const input = $("thisViewsInput");
+  input.value = "";
+  const n = await viewsOnPage();
+  if (n > 0 && thisReel === id && !input.value) input.value = compact(n);
 }
 $("thisViewsBtn").onclick = () => {
   const n = parseCount($("thisViewsInput").value);
@@ -519,9 +534,11 @@ function drawCheck() {
     }),
   );
 }
-$("thisReelBtn").onclick = () => {
+$("thisReelBtn").onclick = async () => {
   if (!thisReel || added.has(thisReel)) return;
-  chrome.tabs.create({ url: `${APP}added#add=${thisReel}` }); // the same hand-over as the list: you choose the category there
+  const id = thisReel;
+  const n = await viewsOnPage(); // the views Facebook shows you here (its lookup for Freed often gets none)
+  chrome.tabs.create({ url: handOver([id], { [id]: n }) }); // the same hand-over as the list: you choose the category there
 };
 
 async function refresh() {
@@ -636,9 +653,11 @@ async function fillInfo(list) {
 }
 
 $("sendBtn").onclick = () => {
-  const ids = (data?.reels || []).filter((r) => picked.has(r.id)).map((r) => r.id);
-  if (!ids.length) return;
-  chrome.tabs.create({ url: `${APP}added#add=${ids.join(",")}` });
+  const reels = (data?.reels || []).filter((r) => picked.has(r.id));
+  if (!reels.length) return;
+  const views = Object.fromEntries(reels.map((r) => [r.id, r.views || 0]));
+  // the reels all come from this page's Reels tab, so this page made them
+  chrome.tabs.create({ url: handOver(reels.map((r) => r.id), views, data?.page?.reelsTab ? data.page : null) });
   picked.clear();
   draw();
 };

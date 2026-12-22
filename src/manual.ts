@@ -351,6 +351,87 @@ export async function fbVideoDialog(o: { edit?: ManualVideo; link?: string; page
   };
 
   if (!ed) box.append(field("Facebook video link", link), status, dupBox);
+  else box.append(refreshBox());
+
+  /** ↻ Ask Facebook again for this one video: fills what's missing, raises the views (Facebook's answer to the
+   *  server is often lower or empty, so a lower number never replaces yours), and offers a different title or page. */
+  function refreshBox(): HTMLElement {
+    const wrap = el("div", "fb-refresh");
+    const note = el("div", "ch-note fb-status");
+    note.setAttribute("aria-live", "polite");
+    const go = btn(
+      "↻ Refresh from Facebook",
+      async () => {
+        if (!meta) return;
+        go.disabled = true;
+        note.replaceChildren("Asking Facebook…");
+        const r = await lookupFb(meta.url);
+        go.disabled = false;
+        if ("error" in r) return void note.replaceChildren(`${r.error}.`);
+        const said: string[] = [];
+        const offers: HTMLElement[] = [];
+        const t = r.title.trim();
+        if (t && !title.value.trim()) {
+          title.value = t;
+          said.push("title filled in");
+        } else if (t && t !== title.value.trim())
+          offers.push(
+            btn(
+              `Use Facebook's title: “${t.slice(0, 60)}${t.length > 60 ? "…" : ""}”`,
+              (b) => {
+                title.value = t;
+                b.remove();
+              },
+              "btn sm",
+            ),
+          );
+        if (r.views > meta.views) {
+          said.push(`views ${compact(meta.views)} → ${compact(r.views)}`);
+          meta.views = r.views;
+        } else if (r.views && r.views < meta.views) said.push(`Facebook said ${compact(r.views)} views, lower than yours, so yours stay`);
+        if (r.reactions > meta.reactions) {
+          said.push(`reactions → ${compact(r.reactions)}`);
+          meta.reactions = r.reactions;
+        }
+        const pg = r.page;
+        const usePage = () => {
+          if (!pg) return;
+          pageName.value = pg.name;
+          pageUrl.value = pg.path ? `https://www.facebook.com${pg.path}` : "";
+          fillPage();
+          drawPageCard(pg.name);
+        };
+        if (pg && !pageName.value.trim()) {
+          usePage();
+          said.push("page filled in");
+        } else if (pg && pg.name.trim().toLowerCase() !== pageName.value.trim().toLowerCase())
+          offers.push(
+            btn(
+              `Use Facebook's page: ${pg.name}`,
+              (b) => {
+                usePage();
+                b.remove();
+              },
+              "btn sm",
+            ),
+          );
+        note.replaceChildren(
+          said.length || offers.length
+            ? `${said.length ? `Updated: ${said.join(" · ")}.` : "Nothing to fill in."} Press Save to keep it.`
+            : "Facebook gave nothing new back.",
+          ...offers,
+        );
+        if (r.views <= 0)
+          note.append(
+            el("div", "", "For the exact views, open it on Facebook (▶ Watch on Facebook) and use the extension's Update views."),
+          );
+      },
+      "btn sm",
+    );
+    go.setAttribute("aria-label", "Refresh this video's details from Facebook");
+    wrap.append(go, note);
+    return wrap;
+  }
   box.append(
     preview,
     field("Title", title, "Shown on the video. Paste the post's caption if you like."),
@@ -461,9 +542,9 @@ export function deleteManual(m: ManualVideo, after: () => void) {
 export const openOnFacebook = (url: string) => window.open(url, "_blank", "noopener");
 
 /** Add many Facebook videos at once (loaded only when used). Resolves true if any were added. */
-export async function openBulkAdd(links: string[] = []): Promise<boolean> {
+export async function openBulkAdd(links: string[] = [], hash = ""): Promise<boolean> {
   const m = await import("./bulkadd");
-  const ok = await m.fbBulkDialog(links);
+  const ok = await m.fbBulkDialog(links, m.hintsOf(hash));
   if (ok && addedShown?.body.isConnected) addedShown.rerender(); // the Added page is open: show them
   return ok;
 }
