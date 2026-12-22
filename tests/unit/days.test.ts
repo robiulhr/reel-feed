@@ -77,3 +77,12 @@ describe("special days: the brand calendar", () => {
     expect(isAbout(day("mango"), v("Mango marketing in July", 2026, 2, 1))).toBe(false); // generic word, far from the season
   });
 });
+
+describe("special days: Facebook videos", () => {
+  it("only the added date is known: no date check", () => {
+    const s = { ...v("New year campaign ideas", 2026, 8, 1), fb: { url: "", note: "", lists: [], by: "" } };
+    expect(isAbout(day("ny"), s)).toBe(true);
+    expect(dayTest(["ny"], true, today0(at(2026, 12, 22)))(s)).toBe(true);
+    expect(isAbout(day("ny"), v("New year campaign ideas", 2026, 8, 1))).toBe(false); // YouTube: posted in August
+  });
+});
