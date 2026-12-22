@@ -16,10 +16,13 @@ async function openHome(page: Page) {
 }
 
 test.describe("Home", () => {
-  test("each Short on Home says when it came out, beside its views", async ({ app: page }) => {
+  test("each Short on Home says who made it (picture and name) and when it came out, beside its views", async ({ app: page }) => {
     await closeTips(page);
     await openHome(page);
     await expect(page.locator("#homeRow .home-short-m").first()).toHaveText(/ views · (just now|\d+(m|h|d|mo|y) ago)$/);
+    const maker = page.locator("#homeRow .home-short-ch").first();
+    await expect(maker.locator(".mk-face")).toBeVisible();
+    await expect(maker.locator(".mk-name")).not.toBeEmpty();
   });
 
   test("a Short that finishes loading behind Home stays paused (it used to start playing there)", async ({ app: page }) => {

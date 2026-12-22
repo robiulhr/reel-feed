@@ -20,7 +20,7 @@ import { link } from "./links";
 import { longCardEl } from "./longcard";
 import { toPath } from "./router";
 import { listSummary, listsOf, pickLists } from "./lists";
-import { pageHref } from "./fbdata";
+import { fbPagePicUrl, pageHref } from "./fbdata";
 
 type Sort = "newest" | "popular" | "gems";
 interface MiniShort {
@@ -112,6 +112,28 @@ export function sortShorts(items: Short[], sort: Sort, rev = false) {
   return { list, ratio };
 }
 
+/** Who made a Short, as a small line under its card: the channel's (or Facebook page's) picture and name. */
+export function makerLine(s: Short, ds: Dataset, cls: string): HTMLElement {
+  const page = s.fb ? state.fbPages.find((p) => p.key === s.fb!.by) : undefined;
+  const ch = s.fb ? undefined : ds.channels[s.ch];
+  const name = (page?.name ?? ch?.n ?? (s.fb ? "Facebook" : "")).trim();
+  const pic = page ? fbPagePicUrl(page.url) : (ch?.thumb ?? "");
+  const line = el("span", cls);
+  const face = el("span", "mk-face", name.charAt(0).toUpperCase());
+  face.setAttribute("aria-hidden", "true");
+  if (pic) {
+    const img = el("img");
+    img.alt = "";
+    img.loading = "lazy";
+    img.referrerPolicy = "no-referrer";
+    img.onerror = () => img.remove(); // its first letter stays
+    img.src = pic;
+    face.append(img);
+  }
+  line.append(face, el("span", "mk-name", name));
+  return line;
+}
+
 /** Thumbnail grid shared by the channel page and More like this. */
 export function shortGrid(
   app: AppApi,
@@ -143,7 +165,7 @@ export function shortGrid(
     if (state.notes[s.id]) card.append(el("span", "scard-note", "📝")); // you wrote a note on this one
     const cap = el("span", "scard-cap", s.t);
     card.append(cap);
-    if (opts.showChannel) card.append(el("span", "scard-ch", app.ds.channels[s.ch]?.n ?? ""));
+    if (opts.showChannel) card.append(makerLine(s, app.ds, "scard-ch"));
     if (opts.picked) card.onclick = () => onPlay(i);
     grid.append(card);
   });
