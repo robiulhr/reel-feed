@@ -128,7 +128,8 @@ export function renderMix() {
   const fb = state.src === "fb";
   const all = state.size.length === 3;
   for (const b of els.mix.querySelectorAll<HTMLButtonElement>("button")) {
-    const on = b.dataset.src ? b.dataset.src === state.src : !fb && state.size.includes(b.dataset.size as Size);
+    const k = b.dataset.size;
+    const on = b.dataset.src ? b.dataset.src === state.src : !fb && (k === "all" ? all : !all && state.size.includes(k as Size));
     b.classList.toggle("on", on);
     b.setAttribute("aria-pressed", String(on));
     if (b.dataset.size) b.setAttribute("aria-disabled", String(fb));
@@ -167,11 +168,13 @@ export function bindMix() {
       if (b.dataset.src === state.src) return;
       state.src = b.dataset.src as Src;
     } else {
-      const k = b.dataset.size as Size;
+      // All, or one size at a time: from All a size shows just that size; more sizes add up; none (or all three) is All again
+      const k = b.dataset.size as Size | "all";
       if (state.src === "fb") return;
-      const has = state.size.includes(k);
-      if (has && state.size.length === 1) return void toast("At least one channel size stays on");
-      state.size = (["s", "m", "b"] as Size[]).filter((x) => (x === k ? !has : state.size.includes(x)));
+      const every: Size[] = ["s", "m", "b"];
+      const was = state.size.length === 3 ? [] : state.size;
+      const next = k === "all" ? [] : every.filter((x) => (x === k ? !was.includes(k) : was.includes(x)));
+      state.size = next.length && next.length < 3 ? next : every;
     }
     renderMix();
     apply({ ...state });

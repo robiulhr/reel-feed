@@ -378,7 +378,7 @@ test.describe("categories", () => {
     await expect(page.locator("#filtBtn")).toHaveAttribute("aria-label", "Filters, 1 on");
   });
 
-  test("Shorts from and channel size are always on: one chip in the phone player; Facebook greys the sizes; one size always stays", async ({
+  test("Shorts from and channel size are always on: one chip in the phone player; Facebook greys the sizes; All or any mix of sizes", async ({
     app: page,
   }) => {
     await closeTips(page);
@@ -393,13 +393,21 @@ test.describe("categories", () => {
     await expect(page.locator("#mixNote")).toContainText("YouTube channels only");
     await expect(chip).toContainText("Facebook");
     await mix.getByRole("button", { name: "YouTube", exact: true }).click();
+    const all = mix.getByRole("button", { name: "All channel sizes" });
+    await expect(all).toHaveAttribute("aria-pressed", "true");
+    await mix.getByRole("button", { name: /^Big channels/ }).click(); // from All: just Big
+    await expect(chip).toContainText("YouTube · Big");
+    await expect(all).toHaveAttribute("aria-pressed", "false");
+    await mix.getByRole("button", { name: /^Medium channels/ }).click(); // more sizes add up
+    await expect(chip).toContainText("YouTube · Medium + Big");
     await mix.getByRole("button", { name: /^Big channels/ }).click();
-    await mix.getByRole("button", { name: /^Medium channels/ }).click();
+    await mix.getByRole("button", { name: /^Medium channels/ }).click(); // none left: All again
+    await expect(all).toHaveAttribute("aria-pressed", "true");
+    await mix.getByRole("button", { name: /^Small channels/ }).click();
     await expect(chip).toContainText("YouTube · Small");
-    const small = mix.getByRole("button", { name: /^Small channels/ });
-    await small.click(); // the last size can't go
-    await expect(page.locator("#toast")).toContainText("At least one channel size");
-    await expect(small).toHaveAttribute("aria-pressed", "true");
+    await all.click();
+    await expect(chip).toHaveText(/^YouTube/);
+    await expect(all).toHaveAttribute("aria-pressed", "true");
     await expect(page.locator("#filtBtn")).toHaveAttribute("aria-label", "Filters"); // not counted among the optional filters
     await page.keyboard.press("Escape");
     await expect(mix).toBeHidden();

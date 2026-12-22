@@ -5720,6 +5720,9 @@ a.hl-ch:hover {
   }
 }
 @media (max-width: 479px) {
+  .mix-seg button {
+    padding: 5px 7px; /* both groups fit one line on a 320px phone */
+  }
   .mx-l {
     display: none;
   }
