@@ -378,21 +378,33 @@ test.describe("categories", () => {
     await expect(page.locator("#filtBtn")).toHaveAttribute("aria-label", "Filters, 1 on");
   });
 
-  test("Filters sheet: Shorts from YouTube / Facebook — Facebook has none here, YouTube shows as a chip you can remove", async ({
+  test("Shorts from and channel size are always on: one chip in the phone player; Facebook greys the sizes; one size always stays", async ({
     app: page,
   }) => {
     await closeTips(page);
-    await page.locator("#filtBtn").click();
-    const sheet = page.getByRole("dialog", { name: "Filters" });
-    await expect(sheet).toContainText("Shorts from");
-    await sheet.getByRole("button", { name: "Facebook", exact: true }).click();
-    await expect(sheet.locator(".btn.primary")).toHaveText("Nothing matches"); // the test library has no Facebook videos
-    await sheet.getByRole("button", { name: "YouTube", exact: true }).click();
-    await sheet.locator(".btn.primary").click();
-    await expect(page.locator("#filtBtn")).toHaveAttribute("aria-label", "Filters, 1 on");
-    await expect(page.locator('#chips button[data-clear="src"]')).toContainText("YouTube");
-    await page.locator('#chips button[data-clear="src"]').click();
-    await expect(page.locator("#filtBtn")).toHaveAttribute("aria-label", "Filters");
+    const chip = page.locator("#mixChip");
+    const mix = page.locator("#mix");
+    await expect(chip).toContainText("All");
+    await expect(mix).toBeHidden(); // in the phone player it stays out of the video's way
+    await chip.click();
+    await expect(mix).toBeVisible();
+    await mix.getByRole("button", { name: "Facebook", exact: true }).click();
+    await expect(page.locator("#mixSize")).toHaveClass(/off/);
+    await expect(page.locator("#mixNote")).toContainText("YouTube channels only");
+    await expect(chip).toContainText("Facebook");
+    await mix.getByRole("button", { name: "YouTube", exact: true }).click();
+    await mix.getByRole("button", { name: /^Big channels/ }).click();
+    await mix.getByRole("button", { name: /^Medium channels/ }).click();
+    await expect(chip).toContainText("YouTube · Small");
+    const small = mix.getByRole("button", { name: /^Small channels/ });
+    await small.click(); // the last size can't go
+    await expect(page.locator("#toast")).toContainText("At least one channel size");
+    await expect(small).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator("#filtBtn")).toHaveAttribute("aria-label", "Filters"); // not counted among the optional filters
+    await page.keyboard.press("Escape");
+    await expect(mix).toBeHidden();
+    // nothing in the header runs off the screen
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   });
 
   test("Filters sheet: topic + views + time (3 months, 1 year…) all combine, show as chips, and stay set", async ({ app: page }) => {

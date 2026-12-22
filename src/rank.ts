@@ -1,6 +1,6 @@
 import { ANIMREF_ID, refFilter } from "./animref";
 import { type CatId, groupOf, isPersonalGroup } from "./categories";
-import type { Shared, State } from "./store";
+import { type Shared, type State, sizeOf } from "./store";
 import type { Dataset, Short } from "./types";
 
 /** A Short's categories: your fix if you made one, otherwise the automatic ones. Main first. */
@@ -11,7 +11,7 @@ export const isGuessed = (s: Short, st: Pick<Shared, "catFix">) => !st.catFix[s.
 const WIN_DAYS: Record<string, number> = { all: Infinity, "365": 365, "90": 90, "30": 30, "7": 7, "1": 1 };
 
 type FilterState = Pick<State, "win" | "lang" | "cats" | "hidden" | "bad" | "catFix"> &
-  Partial<Pick<State, "list" | "lists" | "minV" | "maxV" | "src">>;
+  Partial<Pick<State, "list" | "lists" | "minV" | "maxV" | "src" | "size">>;
 /** Is this Short in a channel list? (its channel is, or — an added Facebook video — you put the video itself in it) */
 export const shortInList = (l: { id: string; ch: string[] }, s: Short, chHandle: string) =>
   !!s.fb?.lists.includes(l.id) || l.ch.some((c) => c.toLowerCase() === chHandle.toLowerCase());
@@ -22,6 +22,8 @@ export function feedFilter(ds: Dataset, st: FilterState): (s: Short) => boolean 
   const minV = st.minV ?? 0;
   const maxV = st.maxV ?? 0;
   const src = st.src ?? "all";
+  // channel size rules YouTube videos only (Facebook pages have no subscriber count); with Facebook picked it is not used
+  const sizes = src !== "fb" && st.size && st.size.length < 3 ? new Set(st.size) : undefined;
   const now = Date.now() / 1000;
   const hidden = new Set(st.hidden);
   const bad = new Set(st.bad);
@@ -35,6 +37,7 @@ export function feedFilter(ds: Dataset, st: FilterState): (s: Short) => boolean 
     if (inList && !inList.has(ch.h.toLowerCase()) && !s.fb?.lists.includes(st.list!)) return false;
     // Source: YouTube or Facebook Shorts only (a long video has a length and is always YouTube: it is not touched)
     if (src !== "all" && !s.d && (src === "fb") !== !!s.fb) return false;
+    if (sizes && !s.fb && !sizes.has(sizeOf(ch.subs))) return false;
     if (now - s.p > maxAge) return false;
     if (minV && s.v < minV) return false;
     if (maxV && s.v >= maxV) return false;

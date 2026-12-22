@@ -5601,3 +5601,135 @@ a.hl-ch:hover {
   transform: none;
   inset: auto;
 }
+
+/* ---------- source and channel size: always on. Wide: beside the order tabs. Narrow Home: a row of its own.
+   Narrow Shorts player: one chip that opens them. They wrap rather than ever run off the screen. ---------- */
+.mix {
+  flex: none;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+}
+.mix-seg {
+  flex: none;
+  display: inline-flex;
+  background: var(--chip);
+  border-radius: 999px;
+  padding: 2px;
+}
+.mix-seg button {
+  background: none;
+  border: 0;
+  border-radius: 999px;
+  padding: 5px 10px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.mix-seg button.on {
+  background: var(--chip-on);
+  color: var(--chip-on-text);
+}
+.mix-seg.off button {
+  opacity: 0.4;
+  cursor: default;
+}
+.mx-s,
+.mix-note,
+.mix-chip {
+  display: none;
+}
+.mix-note {
+  flex-basis: 100%;
+  font-size: 12px;
+  color: var(--muted);
+}
+.mix-chip {
+  flex: none;
+  align-items: center;
+  max-width: 46vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  background: var(--chip);
+  border: 0;
+  border-radius: 999px;
+  padding: 6px 11px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: inherit;
+  cursor: pointer;
+}
+.mix-chip.on {
+  outline: 1.5px solid var(--text);
+  outline-offset: -1.5px;
+}
+#mixLabel {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (max-width: 1199px) {
+  .layout:not(.is-home) .mix {
+    display: none;
+  }
+  .layout:not(.is-home) .mix-chip {
+    display: inline-flex;
+  }
+  .layout:not(.is-home) .top.mix-open {
+    position: relative;
+    z-index: 40;
+  }
+  .layout:not(.is-home) .top.mix-open .mix {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    position: absolute;
+    top: 100%;
+    left: 8px;
+    width: max-content;
+    max-width: calc(100% - 16px);
+    gap: 10px;
+    padding: 12px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+  }
+  .top.mix-open .mix-note:not(:empty) {
+    display: block;
+  }
+}
+@media (max-width: 899px) {
+  .is-home .row1 {
+    flex-wrap: wrap;
+  }
+  .is-home .mix {
+    order: 9;
+    flex-basis: 100%;
+  }
+}
+@media (max-width: 699px) {
+  .is-home .top {
+    flex-wrap: wrap;
+  }
+}
+@media (max-width: 479px) {
+  .mx-l {
+    display: none;
+  }
+  .mx-s {
+    display: inline;
+  }
+}
+.top.mix-open .mix .mx-l {
+  display: inline; /* the opened chip has room for the full size names */
+}
+.top.mix-open .mix .mx-s {
+  display: none;
+}

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { applyManual, pageRatios } from "../../src/fbdata";
 import { buildQueue, feedFilter } from "../../src/rank";
-import { emptyShared, migrateLocal, type ManualVideo, type State } from "../../src/store";
+import { emptyShared, migrateLocal, sizeOf, type ManualVideo, type State } from "../../src/store";
 import { makeDataset, NOW } from "../fixtures/data";
 import type { Dataset } from "../../src/types";
 
@@ -58,6 +58,32 @@ describe("Shorts source filter (All / YouTube / Facebook)", () => {
     expect(items.length).toBe(2);
     expect(items.every((s) => !!s.fb)).toBe(true);
     expect(items[0].v).toBeGreaterThanOrEqual(items[1].v);
+  });
+});
+
+describe("YouTube channel size (Small / Medium / Big)", () => {
+  it("splits at 50K and 500K subscribers; an unknown count is Small", () => {
+    expect([0, 49_999, 50_000, 499_999, 500_000, 29_900_000].map((n) => sizeOf(n))).toEqual(["s", "s", "m", "m", "b", "b"]);
+    expect(sizeOf(undefined)).toBe("s");
+  });
+
+  it("a saved state without it gets all three; bad values are dropped; it never ends up empty", () => {
+    expect(st.size).toEqual(["s", "m", "b"]);
+    expect(migrateLocal({ ...st, size: ["b", "x", "s"] } as never).size).toEqual(["s", "b"]);
+    expect(migrateLocal({ ...st, size: [] } as never).size).toEqual(["s", "m", "b"]);
+    expect(migrateLocal({ ...st, size: "m" } as never).size).toEqual(["s", "m", "b"]);
+  });
+
+  it("keeps only videos from channels of the picked sizes, Facebook videos stay in, and with Facebook picked it is not used", () => {
+    applyManual(ds, { manual: [vid("1001", "fb:a", 5000)], fbPages: [] });
+    const sizeOfVideo = (s: (typeof ds.videos)[number]) => sizeOf(ds.channels[s.ch].subs);
+    const count = (size: State["size"], src: State["src"] = "all") => ds.videos.filter(feedFilter(ds, { ...st, size, src }));
+    const all = count(["s", "m", "b"]).length;
+    const parts = (["s", "m", "b"] as const).map((k) => count([k]).filter((s) => !s.fb));
+    for (const [i, k] of (["s", "m", "b"] as const).entries()) expect(parts[i].every((s) => sizeOfVideo(s) === k)).toBe(true);
+    expect(parts.reduce((n, p) => n + p.length, 0) + 1).toBe(all);
+    expect(count(["b"]).some((s) => s.fb)).toBe(true);
+    expect(count(["b"], "fb").length).toBe(count(["s", "m", "b"], "fb").length);
   });
 });
 

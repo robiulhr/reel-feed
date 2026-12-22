@@ -25,7 +25,7 @@ import { longNow } from "./data";
 import { el } from "./dom";
 import { app, feed, resetFeed } from "./feed";
 import { feedFilter, videoCats } from "./rank";
-import { persist, type Src, state, VIEW_BANDS } from "./store";
+import { persist, type Size, type Src, state, VIEW_BANDS } from "./store";
 import type { Dataset, Win } from "./types";
 import { confirmDialog, toast } from "./ui";
 import { listById, listLabel, listSize, manageLists } from "./lists";
@@ -45,11 +45,6 @@ export const VIEW_OPTS: [string, string][] = VIEW_BANDS.map(([a, b]) => [
   `${a}-${b}`,
   !a && !b ? "Any views" : b ? `${bandText(a)}–${bandText(b)}` : `${bandText(a)}+`,
 ]);
-export const SRC_OPTS: [Src, string][] = [
-  ["all", "All"],
-  ["yt", "YouTube"],
-  ["fb", "Facebook"],
-];
 export const LANG_OPTS: [Lang | "all", string][] = [
   ["all", "All"],
   ["bn", "বাংলা"],
@@ -111,7 +106,6 @@ function counts(d: Pick<Draft, "win" | "minV" | "maxV" | "lang" | "list" | "src"
 const short = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(n >= 10_000 ? 0 : 1)}K` : String(n));
 const winLabel = (w: Win) => WINS.find(([k]) => k === w)![1];
 const viewsLabel = (a: number, b: number) => `${VIEW_OPTS.find(([k]) => k === `${a}-${b}`)?.[1] ?? short(a)} views`;
-const srcLabel = (s: Src) => SRC_OPTS.find(([k]) => k === s)![1];
 const langLabel = (l: Lang | "all") => LANG_OPTS.find(([k]) => k === l)![1];
 
 function apply(d: Draft) {
@@ -127,6 +121,64 @@ function apply(d: Draft) {
   resetFeed();
 }
 
+// ---------- source and channel size: always on, beside the order tabs (or behind one chip in a narrow Shorts player) ----------
+const SIZE_NAME: Record<Size, string> = { s: "Small", m: "Medium", b: "Big" };
+
+export function renderMix() {
+  const fb = state.src === "fb";
+  const all = state.size.length === 3;
+  for (const b of els.mix.querySelectorAll<HTMLButtonElement>("button")) {
+    const on = b.dataset.src ? b.dataset.src === state.src : !fb && state.size.includes(b.dataset.size as Size);
+    b.classList.toggle("on", on);
+    b.setAttribute("aria-pressed", String(on));
+    if (b.dataset.size) b.setAttribute("aria-disabled", String(fb));
+  }
+  els.mixSize.classList.toggle("off", fb);
+  const sizes = all ? "All sizes" : state.size.map((k) => SIZE_NAME[k]).join(" + ");
+  const src = { all: "All", yt: "YouTube", fb: "Facebook" }[state.src];
+  els.mixNote.textContent = fb
+    ? "Channel size is for YouTube channels only."
+    : state.src === "all" && !all
+      ? `${sizes} YouTube channels. Facebook videos stay in.`
+      : "";
+  els.mixLabel.textContent = fb || all ? src : `${src} · ${sizes}`;
+  els.mixChip.classList.toggle("on", state.src !== "all" || !all);
+}
+
+export function bindMix() {
+  const close = () => {
+    els.top.classList.remove("mix-open");
+    els.mixChip.setAttribute("aria-expanded", "false");
+  };
+  els.mixChip.onclick = (e) => {
+    e.stopPropagation();
+    els.mixChip.setAttribute("aria-expanded", String(els.top.classList.toggle("mix-open")));
+  };
+  document.addEventListener("click", (e) => {
+    if (!els.mix.contains(e.target as Node)) close();
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") close();
+  });
+  els.mix.addEventListener("click", (e) => {
+    const b = (e.target as HTMLElement).closest("button");
+    if (!b) return;
+    if (b.dataset.src) {
+      if (b.dataset.src === state.src) return;
+      state.src = b.dataset.src as Src;
+    } else {
+      const k = b.dataset.size as Size;
+      if (state.src === "fb") return;
+      const has = state.size.includes(k);
+      if (has && state.size.length === 1) return void toast("At least one channel size stays on");
+      state.size = (["s", "m", "b"] as Size[]).filter((x) => (x === k ? !has : state.size.includes(x)));
+    }
+    renderMix();
+    apply({ ...state });
+  });
+  renderMix();
+}
+
 // ---------- top bar ----------
 let countsKey = "";
 let quickOrder: GroupId[] = [];
@@ -137,7 +189,6 @@ export function renderFilterBar() {
     (state.win !== "all" ? 1 : 0) +
     (state.minV || state.maxV ? 1 : 0) +
     (state.lang !== "all" ? 1 : 0) +
-    (state.src !== "all" ? 1 : 0) +
     (state.cats.length ? 1 : 0) +
     (state.list ? 1 : 0);
   els.filtBtn.querySelector(".filt-n")!.textContent = active ? String(active) : "";
@@ -145,7 +196,7 @@ export function renderFilterBar() {
   els.filtBtn.classList.toggle("on", active > 0);
 
   // biggest main categories for this time range + language (order only changes with those, so chips don't jump)
-  const key = `${feed.ds.generatedAt}|${state.win}|${state.minV}|${state.maxV}|${state.lang}|${state.src}|${state.list}|${refKey()}|${state.lists.map((l) => listSize(l)).join()}`;
+  const key = `${feed.ds.generatedAt}|${state.win}|${state.minV}|${state.maxV}|${state.lang}|${state.src}|${state.size.join("")}|${state.list}|${refKey()}|${state.lists.map((l) => listSize(l)).join()}`;
   if (key !== countsKey) {
     countsKey = key;
     const n = counts(state).group;
@@ -192,7 +243,6 @@ export function renderFilterBar() {
   if (state.minV || state.maxV)
     out.push(chip(`${viewsLabel(state.minV, state.maxV)} ✕`, { clear: "minV" }, true, `${viewsLabel(state.minV, state.maxV)}. Remove`));
   if (state.lang !== "all") out.push(chip(`${langLabel(state.lang)} ✕`, { clear: "lang" }, true, `${langLabel(state.lang)}. Remove`));
-  if (state.src !== "all") out.push(chip(`${srcLabel(state.src)} ✕`, { clear: "src" }, true, `${srcLabel(state.src)} only. Remove`));
   // what you picked: a whole main category shows as one chip, single topics as their own chips
   const pickedGroups: GroupId[] = [];
   for (const g of GROUPS) {
@@ -237,7 +287,6 @@ export function bindFilterBar() {
     if (b.dataset.clear === "win") return apply({ ...state, win: "all" });
     if (b.dataset.clear === "minV") return apply({ ...state, minV: 0, maxV: 0 });
     if (b.dataset.clear === "lang") return apply({ ...state, lang: "all" });
-    if (b.dataset.clear === "src") return apply({ ...state, src: "all" });
     if (b.dataset.group) return apply({ ...state, cats: toggleGroup(state.cats, b.dataset.group as GroupId) });
     if (b.dataset.cat === undefined) return;
     const cat = b.dataset.cat as CatId | "";
@@ -300,14 +349,6 @@ export async function openFilters(toTopics = false) {
     LANG_OPTS,
     () => d.lang,
     (v) => (d.lang = v),
-  );
-
-  // Shorts from YouTube and Facebook count views differently: look at one kind at a time (long videos are all YouTube)
-  const source = seg(
-    "Shorts from",
-    SRC_OPTS,
-    () => d.src,
-    (v) => (d.src = v),
   );
 
   // ---- channel lists
@@ -402,10 +443,10 @@ export async function openFilters(toTopics = false) {
   const reset = el("button", "filt-link", "Reset all");
   reset.type = "button";
   reset.onclick = () => {
-    Object.assign(d, { win: "all", minV: 0, maxV: 0, lang: "all", src: "all", cats: [], list: "" });
+    Object.assign(d, { win: "all", minV: 0, maxV: 0, lang: "all", cats: [], list: "" });
     update();
   };
-  box.append(reset, lists, time.wrap, views.wrap, lang.wrap, source.wrap, topics);
+  box.append(reset, lists, time.wrap, views.wrap, lang.wrap, topics);
 
   function update() {
     listRow.querySelectorAll<HTMLButtonElement>("button").forEach((b) => {
@@ -413,7 +454,7 @@ export async function openFilters(toTopics = false) {
       b.classList.toggle("on", on);
       b.setAttribute("aria-pressed", String(on));
     });
-    for (const s of [time, views, lang, source])
+    for (const s of [time, views, lang])
       s.row.querySelectorAll<HTMLButtonElement>("button").forEach((b) => {
         const on = b.dataset.v === s.get();
         b.classList.toggle("on", on);

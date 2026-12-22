@@ -5,7 +5,7 @@
  */
 import { type CatId, catInfo, catLabel, GROUPS, type GroupId, groupCats, groupInfo, groupOf, type Lang } from "./categories";
 import { pickCategories } from "./catpicker";
-import { bindFilterBar, LANG_OPTS, renderFilterBar, WINS } from "./filters";
+import { bindFilterBar, bindMix, LANG_OPTS, renderFilterBar, WINS } from "./filters";
 import { videoCats, whyOf } from "./rank";
 import { act, persist, state } from "./store";
 import { renderChannelsPanel, showFacebook } from "./channels";
@@ -709,6 +709,7 @@ export function renderControls() {
 
 function bindTopBar() {
   bindFilterBar();
+  bindMix();
   els.tabs.setAttribute("aria-label", "Feed");
   els.firstBtn.onclick = els.homeFirst.onclick = () => backToFirst();
   els.revBtn.onclick = els.homeRev.onclick = () => {

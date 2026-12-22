@@ -204,6 +204,9 @@ export interface ApiUse {
 const MAX_API_LOG = 300;
 
 export type Src = "all" | "yt" | "fb";
+/** YouTube channel size: small (under 50K subscribers), medium (50K–500K) or big (500K and up). */
+export type Size = "s" | "m" | "b";
+export const sizeOf = (subs = 0): Size => (subs >= 500_000 ? "b" : subs >= 50_000 ? "m" : "s");
 
 /** Settings that stay on each device. */
 export interface DevicePrefs {
@@ -220,6 +223,7 @@ export interface DevicePrefs {
   list: string; // a channel list's feed (its id), "" = all channels
   lang: Lang | "all"; // language filter
   src: Src; // where a Short is from: all, YouTube only or Facebook only (Shorts only; long videos are all YouTube)
+  size: Size[]; // YouTube channel sizes shown (at least one; all three = every size)
   lastActive: number; // unix seconds
   prevVisit: number; // unix seconds — start of "NEW since last visit"
   histPaused: boolean; // don't record watch history on this device
@@ -323,6 +327,7 @@ const defaults = (): State => ({
   list: "",
   lang: "all",
   src: "all",
+  size: ["s", "m", "b"],
   lastActive: 0,
   prevVisit: 0,
   histPaused: false,
@@ -405,6 +410,8 @@ export function migrateLocal(raw: Partial<State> & Record<string, unknown>): Sta
   if (typeof s.list !== "string" || (s.list && !s.lists.some((l) => l.id === s.list))) s.list = "";
   if (!["all", "bn", "en", "hi"].includes(s.lang)) s.lang = "all";
   if (!["all", "yt", "fb"].includes(s.src)) s.src = "all";
+  s.size = (["s", "m", "b"] as Size[]).filter((k) => Array.isArray(s.size) && s.size.includes(k));
+  if (!s.size.length) s.size = ["s", "m", "b"];
   if (!VIEW_BANDS.some(([a, b]) => a === s.minV && b === (s.maxV ?? 0))) {
     s.minV = 0;
     s.maxV = 0;

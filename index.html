@@ -44,6 +44,15 @@
               <button type="button" data-tab="top" title="Highest view count in the time range">Most viewed</button>
               <button type="button" data-tab="newest">Newest</button>
             </nav>
+            <div class="mix" id="mix">
+              <div class="mix-seg" role="group" aria-label="Shorts from">
+                <button type="button" data-src="all">All</button><button type="button" data-src="yt">YouTube</button><button type="button" data-src="fb">Facebook</button>
+              </div>
+              <div class="mix-seg" id="mixSize" role="group" aria-label="YouTube channel size" title="YouTube channel size: Small under 50K subscribers, Medium 50K–500K, Big 500K and up">
+                <button type="button" data-size="s" aria-label="Small channels, under 50K subscribers"><span class="mx-s">S</span><span class="mx-l">Small</span></button><button type="button" data-size="m" aria-label="Medium channels, 50K to 500K subscribers"><span class="mx-s">M</span><span class="mx-l">Medium</span></button><button type="button" data-size="b" aria-label="Big channels, 500K subscribers and up"><span class="mx-s">L</span><span class="mx-l">Big</span></button>
+              </div>
+              <div class="mix-note" id="mixNote"></div>
+            </div>
             <button type="button" class="icon-btn" id="firstBtn" aria-label="Back to #1" title="Back to #1 (Most viewed / Breakouts carry on from where you got to)" hidden><span>⏮</span></button>
             <button type="button" class="icon-btn" id="revBtn" aria-label="Reverse the order" title="Reverse the order" hidden><span>⇅</span></button>
             <button type="button" class="icon-btn" id="groupBtn" aria-label="Breakouts by channel" title="Breakouts in blocks, one channel after another" hidden><span>▦</span></button>
@@ -54,6 +63,7 @@
           <div class="row2">
             <button type="button" class="sort-chip" id="sortChip" aria-haspopup="true" aria-expanded="false" title="How the videos are ordered"><span id="sortLabel">For You</span><span aria-hidden="true"> ▾</span></button>
             <div class="sort-menu" id="sortMenu" hidden></div>
+            <button type="button" class="mix-chip" id="mixChip" aria-expanded="false" aria-controls="mix" title="Shorts from and YouTube channel size"><span id="mixLabel">All</span><span aria-hidden="true"> ▾</span></button>
             <button type="button" class="filt-btn" id="filtBtn" aria-label="Filters" title="Time, language and topics"><span class="filt-ico" aria-hidden="true">⚙</span><span class="filt-txt">Filters</span><span class="filt-n"></span></button>
             <div class="chips" id="chips"></div>
           </div>

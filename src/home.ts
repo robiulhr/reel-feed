@@ -133,6 +133,7 @@ const filtersKey = () =>
     state.list,
     refKey(),
     state.src,
+    state.size.join(""),
     state.hidden.length,
     Object.keys(state.catFix).length,
     placeNow()?.n ?? 0,
