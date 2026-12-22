@@ -5736,3 +5736,117 @@ a.hl-ch:hover {
 .top.mix-open .mix .mx-s {
   display: none;
 }
+/* special days: the highlighted upcoming days in the chip row, and the Days sheet */
+.chips .dy-hot {
+  background: rgba(255, 196, 0, 0.2);
+  color: #ffd45c;
+}
+.dy-q {
+  width: 100%;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--panel-2);
+  color: var(--text);
+  font: inherit;
+}
+.dy-seg {
+  grid-template-columns: 1fr 1fr;
+}
+.dy-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 6px;
+}
+.dy-card.hot {
+  background: rgba(255, 196, 0, 0.08);
+  border-color: rgba(255, 196, 0, 0.4);
+}
+.dy-pick,
+.dy-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 8px;
+  width: 100%;
+  text-align: left;
+  background: none;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  padding: 6px 8px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.dy-pick[aria-pressed="true"],
+.dy-row[aria-pressed="true"] {
+  background: var(--chip-on);
+  color: var(--chip-on-text);
+}
+.dy-pick:disabled,
+.dy-row:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.dy-sub,
+.dy-n {
+  font-size: 12px;
+  color: var(--muted);
+}
+.dy-sub {
+  grid-column: 1 / -1;
+}
+[aria-pressed="true"] .dy-sub,
+[aria-pressed="true"] .dy-n {
+  color: inherit;
+}
+.dy-last {
+  align-self: flex-start;
+  margin-left: 8px;
+  background: var(--chip);
+  border: 0;
+  border-radius: 999px;
+  padding: 5px 10px;
+  font-size: 12px;
+  color: inherit;
+  cursor: pointer;
+}
+.dy-mo summary {
+  cursor: pointer;
+  padding: 9px 0;
+  border-top: 1px solid var(--line);
+  font-weight: 600;
+}
+.dy-minor {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 14px;
+}
+.dy [hidden] {
+  display: none !important;
+}
+.dy-prods {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  margin-top: -6px;
+}
+.dy-prods button {
+  flex: none;
+  background: var(--chip);
+  border: 0;
+  border-radius: 999px;
+  padding: 6px 11px;
+  font-size: 13px;
+  color: inherit;
+  cursor: pointer;
+}
+.dy-prods button.on {
+  background: var(--chip-on);
+  color: var(--chip-on-text);
+  font-weight: 600;
+}

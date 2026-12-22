@@ -224,6 +224,9 @@ export interface DevicePrefs {
   lang: Lang | "all"; // language filter
   src: Src; // where a Short is from: all, YouTube only or Facebook only (Shorts only; long videos are all YouTube)
   size: Size[]; // YouTube channel sizes shown (at least one; all three = every size)
+  days: string[]; // special days picked (Eid, Victory Day…; none = no day filter)
+  dayMode: "about" | "past"; // about the day, or about it and posted before it in past years ("Last year's")
+  dayProd: string; // the brand calendar's product type (clothing, food…; "" = all products)
   lastActive: number; // unix seconds
   prevVisit: number; // unix seconds — start of "NEW since last visit"
   histPaused: boolean; // don't record watch history on this device
@@ -328,6 +331,9 @@ const defaults = (): State => ({
   lang: "all",
   src: "all",
   size: ["s", "m", "b"],
+  days: [],
+  dayMode: "about",
+  dayProd: "",
   lastActive: 0,
   prevVisit: 0,
   histPaused: false,
@@ -412,6 +418,9 @@ export function migrateLocal(raw: Partial<State> & Record<string, unknown>): Sta
   if (!["all", "yt", "fb"].includes(s.src)) s.src = "all";
   s.size = (["s", "m", "b"] as Size[]).filter((k) => Array.isArray(s.size) && s.size.includes(k));
   if (!s.size.length) s.size = ["s", "m", "b"];
+  s.days = Array.isArray(s.days) ? s.days.filter((x) => typeof x === "string").slice(0, 20) : [];
+  if (s.dayMode !== "past") s.dayMode = "about";
+  if (typeof s.dayProd !== "string" || !/^[a-z]{0,8}$/.test(s.dayProd)) s.dayProd = "";
   if (!VIEW_BANDS.some(([a, b]) => a === s.minV && b === (s.maxV ?? 0))) {
     s.minV = 0;
     s.maxV = 0;

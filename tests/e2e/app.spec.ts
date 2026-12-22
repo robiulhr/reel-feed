@@ -378,6 +378,35 @@ test.describe("categories", () => {
     await expect(page.locator("#filtBtn")).toHaveAttribute("aria-label", "Filters, 1 on");
   });
 
+  test("Special days: the Days chip opens the calendar (coming up, whole year, search); nothing spills over", async ({ app: page }) => {
+    await closeTips(page);
+    const days = page.locator("#chips").getByRole("button", { name: /^Special days/ });
+    await days.click();
+    const sheet = page.locator(".dlg");
+    await expect(sheet.getByText("Coming up")).toBeVisible();
+    await expect(sheet.getByText("Whole year")).toBeVisible();
+    await expect(sheet.getByRole("button", { name: "Last year's", exact: true })).toBeVisible();
+    // two calendars: Global (no product types) and Brand (product types; sale days and seasons)
+    const prods = sheet.locator(".dy-prods");
+    await expect(prods).toBeHidden();
+    await sheet.getByRole("button", { name: "🏷️ Brand" }).click();
+    await expect(prods).toBeVisible();
+    await prods.getByRole("button", { name: "👗 Clothing" }).click();
+    await expect(prods.getByRole("button", { name: "👗 Clothing" })).toHaveAttribute("aria-pressed", "true");
+    await sheet.getByRole("searchbox").fill("black friday");
+    await expect(sheet.locator(".dy-row:visible")).toContainText("Black Friday");
+    await sheet.getByRole("button", { name: "🌍 Global" }).click();
+    await expect(sheet.locator(".dy-row:visible")).toHaveCount(0); // a brand day: not in the global calendar
+    await sheet.getByRole("searchbox").fill("");
+    await sheet.getByRole("searchbox").fill("victory");
+    await expect(sheet.locator(".dy-row:visible")).toHaveCount(1);
+    await expect(sheet.locator(".dy-row:visible")).toContainText("Victory Day");
+    expect(await sheet.evaluate((d) => d.scrollWidth <= d.clientWidth)).toBe(true);
+    await page.keyboard.press("Escape");
+    await expect(sheet).toBeHidden();
+    await expect(page.locator(".filt-n")).toHaveText(""); // nothing picked: no filter on
+  });
+
   test("Shorts from and channel size are always on: one chip in the phone player; Facebook greys the sizes; All or any mix of sizes", async ({
     app: page,
   }) => {

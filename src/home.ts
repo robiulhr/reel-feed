@@ -134,6 +134,8 @@ const filtersKey = () =>
     refKey(),
     state.src,
     state.size.join(""),
+    state.days.join(),
+    state.dayMode,
     state.hidden.length,
     Object.keys(state.catFix).length,
     placeNow()?.n ?? 0,

@@ -24,6 +24,7 @@ export const resumeKey = (st: State) =>
     st.list,
     st.src === "all" ? "" : st.src,
     st.src === "fb" || st.size.length === 3 ? "" : st.size.join(""),
+    st.days.length ? `${st.days.join(",")}${st.dayMode === "past" ? "!" : ""}` : "",
   ].join("|");
 export const resumable = (st: State) => (st.tab === "top" && !st.rev) || (st.tab === "popular" && st.bk === "score" && !st.bkGroup);
 

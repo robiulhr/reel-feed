@@ -11,7 +11,9 @@ export const isGuessed = (s: Short, st: Pick<Shared, "catFix">) => !st.catFix[s.
 const WIN_DAYS: Record<string, number> = { all: Infinity, "365": 365, "90": 90, "30": 30, "7": 7, "1": 1 };
 
 type FilterState = Pick<State, "win" | "lang" | "cats" | "hidden" | "bad" | "catFix"> &
-  Partial<Pick<State, "list" | "lists" | "minV" | "maxV" | "src" | "size">>;
+  Partial<Pick<State, "list" | "lists" | "minV" | "maxV" | "src" | "size" | "days" | "dayMode">>;
+/** The special-days test: set by days.ts (the calendar, loaded on its own) once it has loaded. */
+export const dayRule: { test?: (ids: string[], past: boolean) => (s: Short) => boolean } = {};
 /** Is this Short in a channel list? (its channel is, or — an added Facebook video — you put the video itself in it) */
 export const shortInList = (l: { id: string; ch: string[] }, s: Short, chHandle: string) =>
   !!s.fb?.lists.includes(l.id) || l.ch.some((c) => c.toLowerCase() === chHandle.toLowerCase());
@@ -31,6 +33,7 @@ export function feedFilter(ds: Dataset, st: FilterState): (s: Short) => boolean 
   const list = st.list ? st.lists?.find((l) => l.id === st.list) : undefined;
   const inList = list ? new Set(list.ch.map((h) => h.toLowerCase())) : undefined;
   const refs = list?.id === ANIMREF_ID ? refFilter() : undefined; // Animated Video References: brand / marketing / sales, by region
+  const onDay = st.days?.length && dayRule.test ? dayRule.test(st.days, st.dayMode === "past") : undefined;
   return (s) => {
     const ch = ds.channels[s.ch];
     if (!ch || ch.st === "removed" || hidden.has(ch.h) || bad.has(s.id)) return false;
@@ -42,6 +45,7 @@ export function feedFilter(ds: Dataset, st: FilterState): (s: Short) => boolean 
     if (minV && s.v < minV) return false;
     if (maxV && s.v >= maxV) return false;
     if (st.lang !== "all" && s.lg !== st.lang) return false;
+    if (onDay && !onDay(s)) return false;
     const cats = videoCats(s, st);
     if (refs && !refs(s, cats, ch.h)) return false;
     if (picked.size) return cats.some((c) => picked.has(c));

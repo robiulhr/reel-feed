@@ -142,6 +142,7 @@ async function boot() {
     els.empty.append(btn("Try again", () => location.reload(), "btn primary"));
     return;
   }
+  if (state.days.length) await import("./days"); // a special-day filter is on: its calendar first
   setData(first.ds, false);
   initChannels(channelsCtx());
   void adoptLong(); // long videos you saved or watched can be found again

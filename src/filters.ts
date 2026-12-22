@@ -121,6 +121,19 @@ function apply(d: Draft) {
   resetFeed();
 }
 
+// ---------- special days (the calendar is in days.ts, loaded on its own) ----------
+export const dayHook: { chips?: () => HTMLElement[]; click?: (id: string) => void; open?: () => void } = {};
+let dayLoad: Promise<unknown> | undefined;
+export const loadDays = () => (dayLoad ??= import("./days").then(() => renderFilterBar()));
+export function applyDays(days: string[], mode: "about" | "past") {
+  if (days.join() === state.days.join() && mode === state.dayMode) return;
+  state.days = days;
+  state.dayMode = mode;
+  persist();
+  renderFilterBar();
+  resetFeed();
+}
+
 // ---------- source and channel size: always on, beside the order tabs (or behind one chip in a narrow Shorts player) ----------
 const SIZE_NAME: Record<Size, string> = { s: "Small", m: "Medium", b: "Big" };
 
@@ -193,13 +206,14 @@ export function renderFilterBar() {
     (state.minV || state.maxV ? 1 : 0) +
     (state.lang !== "all" ? 1 : 0) +
     (state.cats.length ? 1 : 0) +
-    (state.list ? 1 : 0);
+    (state.list ? 1 : 0) +
+    (state.days.length ? 1 : 0);
   els.filtBtn.querySelector(".filt-n")!.textContent = active ? String(active) : "";
   els.filtBtn.setAttribute("aria-label", active ? `Filters, ${active} on` : "Filters");
   els.filtBtn.classList.toggle("on", active > 0);
 
   // biggest main categories for this time range + language (order only changes with those, so chips don't jump)
-  const key = `${feed.ds.generatedAt}|${state.win}|${state.minV}|${state.maxV}|${state.lang}|${state.src}|${state.size.join("")}|${state.list}|${refKey()}|${state.lists.map((l) => listSize(l)).join()}`;
+  const key = `${feed.ds.generatedAt}|${state.win}|${state.minV}|${state.maxV}|${state.lang}|${state.src}|${state.size.join("")}|${state.days.join()}|${state.dayMode}|${state.list}|${refKey()}|${state.lists.map((l) => listSize(l)).join()}`;
   if (key !== countsKey) {
     countsKey = key;
     const n = counts(state).group;
@@ -217,6 +231,9 @@ export function renderFilterBar() {
   };
   const out: HTMLElement[] = [];
   out.push(chip("All", { cat: "" }, !state.cats.length, "All categories"));
+  // 📅 Days and the major days coming up (once the calendar has loaded)
+  if (dayHook.chips) out.push(...dayHook.chips());
+  else void loadDays();
   // your channel lists (Competitors, Inspiration…): each is a feed of its own
   const curList = state.list ? listById(state.list) : undefined;
   if (curList) out.push(chip(`${listLabel(curList)} ✕`, { list: "" }, true, `${curList.name} feed. Back to all channels`));
@@ -274,6 +291,7 @@ export function bindFilterBar() {
     const b = (e.target as HTMLElement).closest("button");
     if (!b) return;
     if (b.dataset.more) return void openFilters(true);
+    if (b.dataset.day !== undefined) return dayHook.click?.(b.dataset.day);
     if (b.dataset.ref) {
       setRefMode(nextMode(refMode()));
       return apply({ ...state });
