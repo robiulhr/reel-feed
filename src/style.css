@@ -228,9 +228,6 @@ h2 {
 .scroll-arrow.right {
   order: 1;
 }
-.scroll-arrow[hidden] {
-  display: none;
-}
 
 /* ---------- Video ---------- */
 .frame {
@@ -357,9 +354,6 @@ h2 {
   animation: spin 0.8s linear infinite;
   pointer-events: none;
 }
-.spinner[hidden] {
-  display: none;
-}
 @keyframes spin {
   to {
     transform: rotate(360deg);
@@ -381,9 +375,6 @@ h2 {
   text-align: left;
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
 }
-.banner[hidden] {
-  display: none;
-}
 .banner.tappable {
   background: var(--accent-strong);
   color: #fff;
@@ -400,9 +391,6 @@ h2 {
   display: grid;
   place-items: center;
   padding: 16px;
-}
-.tips[hidden] {
-  display: none;
 }
 .tips-card {
   background: var(--panel);
@@ -429,9 +417,6 @@ h2 {
   padding: 11px;
 }
 
-.icon-btn[hidden] {
-  display: none;
-}
 #refreshBtn span {
   display: inline-block;
   font-size: 18px;
@@ -590,9 +575,6 @@ h2 {
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
-.scrub-time[hidden] {
-  display: none;
-}
 
 /* Double-tap skip hint (left/right) and hold-for-2× hint */
 .skip-hint {
@@ -631,9 +613,6 @@ h2 {
   font-weight: 800;
   font-size: 14px;
 }
-.speed-hint[hidden] {
-  display: none;
-}
 
 /* Volume: popup above the sound button + row in the ⋯ sheet */
 .actions {
@@ -653,9 +632,6 @@ h2 {
   align-items: center;
   gap: 8px;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
-}
-.vol-pop[hidden] {
-  display: none;
 }
 .vol-range {
   flex: 1;
@@ -709,6 +685,16 @@ h2 {
   background: var(--panel-2);
   border-radius: 8px;
   text-align: center;
+}
+/* label on top, the buttons share one row */
+.sr-stack > span {
+  flex-basis: 100%;
+  margin: 0 0 4px;
+}
+.sheet-inner .sr-stack > button {
+  flex: 1;
+  min-width: 0;
+  padding-inline: 0;
 }
 .sheet-inner .speed-row button.on {
   background: var(--text);
@@ -924,12 +910,6 @@ body:has(.dlg-overlay) .toast.toast {
   display: flex;
   justify-content: center;
 }
-.panel[hidden],
-.toast[hidden],
-.empty[hidden],
-.badge[hidden] {
-  display: none;
-}
 .panel-inner {
   width: min(560px, 100vw);
   height: 100dvh;
@@ -1092,11 +1072,6 @@ body:has(.dlg-overlay) .toast.toast {
   gap: 10px;
   min-height: 36px;
 }
-.ctx-bar[hidden],
-.row1[hidden],
-.row2[hidden] {
-  display: none;
-}
 .ctx-text {
   min-width: 0;
 }
@@ -1124,9 +1099,6 @@ body:has(.dlg-overlay) .toast.toast {
   display: flex;
   align-items: flex-end;
   justify-content: center;
-}
-.sheet[hidden] {
-  display: none;
 }
 .sheet-inner {
   width: min(420px, 100vw);
@@ -1165,9 +1137,6 @@ body:has(.dlg-overlay) .toast.toast {
   background: rgba(0, 0, 0, 0.6);
   display: flex;
   justify-content: center;
-}
-.page[hidden] {
-  display: none;
 }
 .page-inner {
   width: min(680px, 100vw);
@@ -1845,9 +1814,6 @@ button[aria-busy="true"] {
   flex-direction: column;
   gap: 8px;
 }
-.ch-add[hidden] {
-  display: none;
-}
 .ch-add-form {
   display: flex;
   gap: 6px;
@@ -1884,7 +1850,7 @@ button[aria-busy="true"] {
   cursor: pointer;
 }
 .ch-controls select {
-  flex: 1 1 140px; /* two to a row on a narrow phone, never cut to a few letters */
+  flex: 1 1 0; /* both selects and A → Z share one row */
   min-width: 0;
 }
 .ch-list {
@@ -2019,6 +1985,26 @@ button[aria-busy="true"] {
   gap: 6px;
   margin-top: 6px;
   flex-wrap: wrap;
+}
+/* on a phone each row of channel buttons stays one row: the short ones keep their size, the long one (lists, categories) gets cut with … */
+@media (max-width: 559px) {
+  .ch-item .ch-nav,
+  .ch-item .ch-actions {
+    flex-wrap: nowrap;
+  }
+  .ch-item .ch-nav > *,
+  .ch-item .ch-actions > * {
+    flex: none;
+    padding-inline: 8px;
+  }
+  .ch-item .ch-nav > :last-child,
+  .ch-item .ch-actions > :first-child:not(:last-child) {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
 }
 @media (min-width: 560px) {
   .ch-item {
@@ -2331,9 +2317,11 @@ button[aria-busy="true"] {
   font-size: 12px;
   color: var(--muted);
 }
+/* one row; if the choices don't fit it slides sideways, with a faded edge while there's more */
 .filt-seg {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  display: flex;
+  overflow-x: auto;
+  scrollbar-width: none;
   gap: 4px;
   background: var(--chip);
   border-radius: 12px;
@@ -2343,20 +2331,19 @@ button[aria-busy="true"] {
   background: none;
   border: 0;
   border-radius: 9px;
-  padding: 8px 2px;
+  flex: 1 0 auto;
+  padding: 8px 10px;
   font-size: 13px;
   cursor: pointer;
   white-space: nowrap;
+}
+.filt-seg.more {
+  mask-image: linear-gradient(90deg, #000 80%, transparent);
 }
 .filt-seg button.on {
   background: var(--chip-on);
   color: var(--chip-on-text);
   font-weight: 700;
-}
-.filt-group {
-  font-size: 13px;
-  font-weight: 700;
-  margin-top: 4px;
 }
 .filt-grid {
   display: grid;
@@ -2531,6 +2518,7 @@ button[aria-busy="true"] {
   text-decoration: line-through;
 }
 .filt-seg.filt-lists {
+  display: grid;
   grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
 }
 .filt-seg.filt-lists button {
@@ -2573,9 +2561,6 @@ button[aria-busy="true"] {
   display: flex;
   align-items: center;
   gap: 10px;
-}
-.fb-preview[hidden] {
-  display: none;
 }
 .fb-preview img,
 .fb-card img {
@@ -2697,9 +2682,6 @@ button[aria-busy="true"] {
   background: rgba(245, 179, 1, 0.12);
   color: var(--text, #fff);
 }
-.fb-dup[hidden] {
-  display: none;
-}
 .fb-dup strong {
   color: #f5b301;
 }
@@ -2719,9 +2701,6 @@ button[aria-busy="true"] {
 .fbbulk-tools {
   display: flex;
   gap: 6px;
-}
-.fbbulk-tools[hidden] {
-  display: none;
 }
 .fbbulk-list {
   display: flex;
@@ -2800,9 +2779,6 @@ button[aria-busy="true"] {
   display: flex;
   flex-direction: column;
   gap: 6px;
-}
-.fbbulk-all[hidden] {
-  display: none;
 }
 .fbbulk-all summary {
   cursor: pointer;
@@ -3046,9 +3022,6 @@ button[aria-busy="true"] {
   box-shadow:
     0 0 0 3px rgba(110, 168, 255, 0.3),
     0 4px 16px rgba(0, 0, 0, 0.45);
-}
-.topic-chip[hidden] {
-  display: none;
 }
 .topic-chip.has {
   background: rgba(4, 18, 43, 0.78);
@@ -3308,9 +3281,6 @@ button[aria-busy="true"] {
     0 0 0 3px rgba(255, 200, 61, 0.3),
     0 4px 16px rgba(0, 0, 0, 0.45);
 }
-.note-chip[hidden] {
-  display: none;
-}
 .note-chip:hover {
   filter: brightness(1.06);
 }
@@ -3441,9 +3411,6 @@ button[aria-busy="true"] {
   border-radius: 10px;
   background: var(--chip);
   font-size: 13px;
-}
-.cloud-line[hidden] {
-  display: none;
 }
 .cloud-local,
 .cloud-error {
@@ -3767,9 +3734,6 @@ button[aria-busy="true"] {
   gap: 6px;
   margin-top: 4px;
 }
-.act-batch[hidden] {
-  display: none;
-}
 .act-mini {
   display: grid;
   grid-template-columns: 36px 1fr;
@@ -3818,9 +3782,6 @@ button[aria-busy="true"] {
   flex-direction: column;
   background: var(--bg);
 }
-.home[hidden] {
-  display: none;
-}
 .home-scroll {
   flex: 1;
   min-height: 0;
@@ -3845,9 +3806,6 @@ button[aria-busy="true"] {
   padding: 6px 12px;
   font-size: 13px;
   cursor: pointer;
-}
-.home-more[hidden] {
-  display: none;
 }
 .home-row-wrap {
   position: relative;
@@ -3909,9 +3867,6 @@ button[aria-busy="true"] {
   font-size: 20px;
   line-height: 1;
   cursor: pointer;
-}
-.home-arrow[hidden] {
-  display: none;
 }
 .home-arrow.left {
   left: 4px;
@@ -3992,10 +3947,6 @@ button[aria-busy="true"] {
   font-size: 13px;
   color: var(--muted);
 }
-.home-showmore {
-  align-self: center;
-  margin-top: 4px;
-}
 .tabbar {
   position: absolute;
   left: 0;
@@ -4008,9 +3959,6 @@ button[aria-busy="true"] {
   border-top: 0.5px solid var(--line);
   padding: 6px 4px max(6px, env(safe-area-inset-bottom));
   transition: transform 0.2s ease;
-}
-.tabbar[hidden] {
-  display: none;
 }
 .tabbar.tb-hide {
   transform: translateY(100%);
@@ -4046,9 +3994,6 @@ button[aria-busy="true"] {
   display: flex;
   flex-direction: column;
   background: var(--bg);
-}
-.watch[hidden] {
-  display: none;
 }
 .w-top {
   display: flex;
@@ -4095,9 +4040,6 @@ button[aria-busy="true"] {
   background: rgba(0, 0, 0, 0.88);
   font-size: 14px;
 }
-.w-fail[hidden] {
-  display: none;
-}
 .w-title {
   font-size: 17px;
   line-height: 1.3;
@@ -4142,9 +4084,6 @@ button[aria-busy="true"] {
   background: var(--panel);
   border-radius: 10px;
   font-size: 14px;
-}
-.w-note[hidden] {
-  display: none;
 }
 .w-note-h {
   font-size: 12px;
@@ -4259,9 +4198,6 @@ button[aria-busy="true"] {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 22px 16px;
   }
-  .home-showmore {
-    grid-column: 1 / -1;
-  }
   /* the player page: the video and your note on the left; Up next and Related on the right */
   .w-scroll {
     display: grid;
@@ -4370,9 +4306,6 @@ button[aria-busy="true"] {
   top: 0;
   width: min(240px, calc(100vw - 90px));
 }
-.home-act {
-  align-self: flex-end;
-}
 
 .w-desc {
   margin: 12px 12px 0;
@@ -4380,9 +4313,6 @@ button[aria-busy="true"] {
   background: var(--panel);
   border-radius: 10px;
   font-size: 14px;
-}
-.w-desc[hidden] {
-  display: none;
 }
 .w-desc-t {
   white-space: pre-wrap;
@@ -4530,9 +4460,6 @@ button[aria-busy="true"] {
     grid-row: 3;
     justify-content: center;
     background: var(--bg);
-  }
-  .home-act {
-    display: none;
   }
   .layout:not(.is-home) .side-panel {
     display: flex;
@@ -4693,10 +4620,6 @@ button[aria-busy="true"] {
   align-items: center;
   gap: 10px;
   margin: 12px 12px 0;
-}
-.w-chan[hidden],
-.w-comments[hidden] {
-  display: none;
 }
 .w-chan-img {
   width: 40px;
@@ -4899,9 +4822,6 @@ button[aria-busy="true"] {
   }
 }
 
-.home-cont[hidden] {
-  display: none;
-}
 .home-cont-row {
   display: flex;
   gap: 12px;
@@ -5479,9 +5399,6 @@ a.hl-ch:hover {
   gap: 8px;
   padding: 2px 12px 8px;
 }
-.home-skip[hidden] {
-  display: none;
-}
 .home-skip-pair {
   display: inline-flex;
   gap: 4px;
@@ -5769,9 +5686,6 @@ a.hl-ch:hover {
   color: var(--text);
   font: inherit;
 }
-.dy-seg {
-  grid-template-columns: 1fr 1fr;
-}
 .dy-card {
   display: flex;
   flex-direction: column;
@@ -5868,4 +5782,9 @@ a.hl-ch:hover {
   background: var(--chip-on);
   color: var(--chip-on-text);
   font-weight: 600;
+}
+
+/* hidden means hidden, whatever display a class gives it (two [hidden] so it outranks one class, and it comes last) */
+[hidden][hidden] {
+  display: none;
 }

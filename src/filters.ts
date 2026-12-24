@@ -301,7 +301,10 @@ export function renderFilterBar() {
     }
   }
   out.push(...rest);
-  const room = Math.max(0, QUICK - out.filter((x) => !x.dataset.ad && x.tagName === "BUTTON").length + (rest[0]?.dataset.cat === "" ? 1 : 0));
+  const room = Math.max(
+    0,
+    QUICK - out.filter((x) => !x.dataset.ad && x.tagName === "BUTTON").length + (rest[0]?.dataset.cat === "" ? 1 : 0),
+  );
   for (const g of quickOrder.filter((x) => groupState(state.cats, x) === "none").slice(0, room)) {
     const info = GROUPS.find((x) => x.id === g)!;
     out.push(chip(`${info.icon} ${info.label}`, { group: g }, false, info.label));
@@ -365,6 +368,14 @@ export async function openFilters(toTopics = false) {
   const box = el("div", "filt");
   let confirmBtn: HTMLButtonElement | null = null;
 
+  /** A row that slides sideways: the chosen one in view, and a faded edge while there's more to the right. */
+  const slideRow = (r: HTMLElement) => {
+    const on = r.querySelector<HTMLElement>(".on");
+    if (on && on.offsetLeft + on.offsetWidth > r.clientWidth) r.scrollLeft = on.offsetLeft - r.clientWidth / 2;
+    const fade = () => r.classList.toggle("more", r.scrollLeft + r.clientWidth < r.scrollWidth - 2);
+    r.onscroll = fade;
+    fade();
+  };
   const seg = <T extends string>(label: string, opts: [T, string][], get: () => T, set: (v: T) => void) => {
     const wrap = el("div", "filt-sec");
     wrap.append(el("div", "filt-head", label));
@@ -543,8 +554,8 @@ export async function openFilters(toTopics = false) {
     const lds = longNow();
     const longTotal = lds ? lds.videos.filter(feedFilter(lds, fs)).length : 0;
     if (confirmBtn) {
-      confirmBtn.textContent =
-        total || longTotal ? `Show ${app.fmt(total)} Shorts${longTotal ? ` · ${app.fmt(longTotal)} long` : ""}` : "Nothing matches";
+      confirmBtn.textContent = total || longTotal ? `Show ${app.fmt(total + longTotal)} videos` : "Nothing matches";
+      confirmBtn.title = longTotal ? `${app.fmt(total)} Shorts · ${app.fmt(longTotal)} long videos` : "";
       confirmBtn.disabled = !total && !longTotal;
     }
   }
@@ -557,6 +568,7 @@ export async function openFilters(toTopics = false) {
     onOpen: (yes) => {
       confirmBtn = yes;
       update();
+      for (const r of box.querySelectorAll<HTMLElement>(".filt-seg")) slideRow(r);
       if (toTopics) topics.scrollIntoView({ block: "start" });
     },
   });
