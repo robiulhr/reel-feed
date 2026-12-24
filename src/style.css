@@ -693,6 +693,7 @@ h2 {
 }
 .sheet-inner .sr-stack > button {
   flex: 1;
+  align-self: stretch; /* same height, even where one emoji's font is taller than the others */
   min-width: 0;
   padding-inline: 0;
 }

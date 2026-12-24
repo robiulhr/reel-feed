@@ -316,6 +316,26 @@ test.describe("channels (with the fake sync server)", () => {
     expect(sync.channels.some((c) => c.status === "removed")).toBe(false);
   });
 
+  test("Remove: a second quick tap can't hit the buttons above when the card grows a line", async ({ app: page, sync }) => {
+    await closeTips(page);
+    await login(page);
+    await menuPage(page, "youtube");
+    await expect(page.locator(".ch-item")).toHaveCount(3);
+    const first = page.locator(".ch-item").first();
+    // A removed card with a taller title pushes "Add to a list" down to where Remove was (it depends on the phone's font)
+    await page.addStyleTag({ content: ".ch-item.removed .ch-title { padding-bottom: 30px }" });
+    const remove = first.getByRole("button", { name: "Remove" });
+    await remove.scrollIntoViewIfNeeded();
+    const box = (await remove.boundingBox())!;
+    const spot = [box.x + box.width / 2, box.y + box.height / 2] as const;
+    await page.mouse.click(...spot);
+    await page.mouse.click(...spot);
+    await expect(page.locator("#toast")).toContainText("Removed ");
+    await expect(page.getByRole("dialog", { name: /^Lists for/ })).toHaveCount(0);
+    expect(sync.channelPosts.length).toBe(1);
+    await expect(first.getByRole("button", { name: "Restore" })).toBeEnabled(); // unlocked again after the short pause
+  });
+
   test("Delete asks first with the app's own dialog", async ({ app: page, sync }) => {
     await closeTips(page);
     await login(page);

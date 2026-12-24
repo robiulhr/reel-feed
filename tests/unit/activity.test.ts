@@ -22,6 +22,15 @@ const video = (id: string, t = `Video ${id}`): ManualVideo => ({
 beforeEach(() => localStorage.clear());
 
 describe("the activity log (what happened, in words)", () => {
+  // On the test clock: the store saves 0.3 s after a change, and a real timer would write these
+  // videos into a later test's storage.
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it("every real change writes one line, with the title, and it can be looked up later", async () => {
     const s = await open();
     s.act({ t: "manAdd", v: video("100000000001", "Hide the price, lose the sale") });

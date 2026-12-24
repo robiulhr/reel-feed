@@ -1027,6 +1027,9 @@ function renderList() {
     // Short cooldown after a change, so a double tap can't immediately undo it (Remove → Restore)
     const coolUntil = cooldown.get(lc(e.handle)) ?? 0;
     if (coolUntil > Date.now()) {
+      // The whole card, not just these buttons: it can grow a line taller ("Removed" next to the name), which
+      // puts the buttons above ("Add to a list") under the finger for the second tap.
+      item.inert = true;
       actions.querySelectorAll<HTMLButtonElement | HTMLSelectElement>("button, select").forEach((b) => {
         b.disabled = true;
       });
