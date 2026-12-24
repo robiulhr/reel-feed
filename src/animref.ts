@@ -99,6 +99,15 @@ const REF_WORDS =
 export const isBrandRef = (s: Pick<Short, "t" | "g">, cats: readonly CatId[]): boolean =>
   (!s.g && cats.some((c) => REF_CATS.includes(c))) || REF_WORDS.test(s.t);
 
+// ---------- your answers (✓ belongs / ✗ doesn't, in a video's ⋯ menu) ----------
+/** 1 = belongs with the brand & marketing videos, 0 = doesn't. Synced; it always wins over the automatic sorting. */
+export type RefFix = Record<string, 0 | 1>;
+export function normRefFix(o: unknown): RefFix {
+  const out: RefFix = {};
+  if (o && typeof o === "object") for (const [id, a] of Object.entries(o)) if (a === 0 || a === 1) out[id] = a;
+  return out;
+}
+
 // ---------- what the feed shows ----------
 /** How much of the list: 1 = brands, marketing and sales; 2 = also business knowledge; 0 = every video. */
 export type RefMode = 0 | 1 | 2;
@@ -213,8 +222,12 @@ export async function loadRef(base: string): Promise<boolean> {
   }
 }
 
+/** The automatic judgement: 2 brand / marketing / sales, 1 business, 0 neither. (Until the judged videos load: the word list.) */
+export const refAuto = (s: Pick<Short, "id" | "t" | "g">, cats: readonly CatId[]): RefMode =>
+  data ? (data.strong.has(s.id) ? 2 : data.more.has(s.id) ? 1 : 0) : isBrandRef(s, cats) ? 2 : 0;
+
 /** The test for the Animated Video References feed, or undefined when it should show everything. */
-export const refFilter = () => refTest(refMode(), refRegion(), refFormat());
+export const refFilter = (fix: RefFix = {}) => refTest(refMode(), refRegion(), refFormat(), fix);
 
 /** Is this channel one of the Animated Video References channels (the ones whose videos were judged)? */
 let refHandles: Set<string> | undefined;
@@ -228,16 +241,18 @@ export function refTest(
   m: RefMode,
   rg: RefRegion,
   fmt: RefFormat = "",
+  fix: RefFix = {},
 ): ((s: Pick<Short, "id" | "t" | "g">, cats: readonly CatId[], handle?: string) => boolean) | undefined {
   if (!m && !rg && !fmt) return undefined;
   return (s, cats, handle) => {
     if (fmt && handle !== undefined && formatOf(handle) !== fmt) return false; // how the channel makes its videos
-    if (!data) return m === 0 || isBrandRef(s, cats); // not loaded yet: the word list
-    const level = data.strong.has(s.id) ? 2 : data.more.has(s.id) ? 1 : 0;
+    const auto = refAuto(s, cats);
+    const level = s.id in fix ? (fix[s.id] ? 2 : 0) : auto; // your ✓ / ✗ first
+    if (!data) return m === 0 || level > 0; // not loaded yet: the word list
     if (m === 1 && level < 2) return false;
     if (m === 2 && level < 1) return false;
     if (!rg) return true;
-    if (!level) return false; // the region is only known for videos about brands and business
+    if (!level || !auto) return false; // the region is only known for videos the sorting found to be about brands or business
     const inI = data.region.I.has(s.id);
     const inB = data.region.B.has(s.id);
     const inA = data.region.A.has(s.id);

@@ -5,6 +5,7 @@ import {
   isBrandRef,
   isRefChannel,
   loadRef,
+  normRefFix,
   nextFormat,
   refTest,
   setRefFormat,
@@ -98,6 +99,81 @@ describe("Animated Video References", () => {
     expect(ids()).toEqual(["e"]); // no country
     setRefRegion("");
     vi.unstubAllGlobals();
+  });
+});
+
+describe("Animated Video References: your ✓ / ✗ answers", () => {
+  // (the judged file from the test above is loaded: a b c e = brand, d = business, x = neither, b is Asian)
+  const ds = {
+    channels: [{ h: "@zackdfilms", st: "active" }],
+    videos: ["a", "b", "c", "d", "e", "x"].map((id) => v(id, "title")),
+  } as unknown as Dataset;
+  const shown = (refFix: Record<string, 0 | 1>) =>
+    ds.videos
+      .filter(
+        feedFilter(ds, {
+          win: "all",
+          lang: "all",
+          cats: [],
+          hidden: [],
+          bad: [],
+          catFix: {},
+          refFix,
+          list: ANIMREF_ID,
+          lists: [{ id: ANIMREF_ID, name: "x", icon: "x", ch: ["@zackdfilms"] }],
+        } as never),
+      )
+      .map((s) => s.id);
+
+  it("win over the automatic sorting, both ways", () => {
+    expect(shown({})).toEqual(["a", "b", "c", "e"]);
+    expect(shown({ a: 0, x: 1, d: 1 })).toEqual(["b", "c", "d", "e", "x"]);
+    setRefMode(2);
+    expect(shown({ d: 0 })).toEqual(["a", "b", "c", "e"]);
+    setRefMode(0);
+    expect(shown({ a: 0 })).toEqual(["a", "b", "c", "d", "e", "x"]); // "All videos" really is all of them
+    setRefMode(1);
+  });
+
+  it("with a region picked: a known region is kept, an unknown one isn't made up", () => {
+    setRefRegion("asia");
+    expect(shown({ d: 1 })).toEqual(["a", "b", "d"]); // d was already known to be Indian
+    setRefRegion("G");
+    expect(shown({ x: 1 })).toEqual(["e"]); // x: nobody said which country
+    setRefRegion("");
+  });
+
+  it("are saved, synced, merged and logged", async () => {
+    const { applyOp, describeOp, emptyShared, fromFile, mergeInto, toFile } = await import("../../src/store");
+    const s = emptyShared();
+    applyOp(s, { t: "refFix", id: "a", a: 0 });
+    applyOp(s, { t: "refFix", id: "x", a: 1 });
+    expect(s.refFix).toEqual({ a: 0, x: 1 });
+    expect(fromFile(toFile(s)).refFix).toEqual({ a: 0, x: 1 });
+    expect(fromFile({ v: 12 } as never).refFix).toEqual({}); // data from before this existed
+    const other = emptyShared();
+    applyOp(other, { t: "refFix", id: "a", a: 1 });
+    applyOp(other, { t: "refFix", id: "c", a: 0 });
+    mergeInto(s, other);
+    expect(s.refFix).toEqual({ a: 0, x: 1, c: 0 }); // the synced answer stays, new ones are added
+    applyOp(s, { t: "refFix", id: "a", a: null });
+    expect(s.refFix).toEqual({ x: 1, c: 0 });
+    expect(describeOp({ t: "refFix", id: "a", a: 0 }, s)?.x).toBe("Said a video doesn't belong in Animated Video References");
+    expect(normRefFix({ a: 1, b: 2, c: "1", d: 0 })).toEqual({ a: 1, d: 0 });
+  });
+
+  it("teach the sorting: saved as a file, read back into the labels", async () => {
+    const { answersFile } = await import("../../src/refanswerfile");
+    const { applyAnswers, parseAnswers } = await import("../../scripts/refanswers");
+    const lib = { ...ds, videos: [v("a", "How\tNike  won"), v("b", "Deep hole"), v("n", "New brand video"), v("k", "Fine")] };
+    const f = answersFile([lib], { a: 0, b: 1, n: 1, k: 1, gone: 0 });
+    expect(f.n).toBe(4); // "gone" is no longer in the library
+    const answers = parseAnswers(`\uFEFF${f.text}`);
+    expect(answers[0]).toEqual({ id: "a", ch: "@zackdfilms", yes: false, title: "How Nike won" });
+    const row = (id: string, tier: string, region: string) => ({ id, ch: "@zackdfilms", tier, region, title: id });
+    const r = applyAnswers([row("a", "B", "W"), row("b", "N", "-"), row("k", "S", "I")], answers, () => "G");
+    expect(r.rows.map((x) => `${x.id}${x.tier}${x.region}`)).toEqual(["aN-", "bBG", "kSI", "nBG"]);
+    expect([r.changed, r.added]).toEqual([2, 1]);
   });
 });
 

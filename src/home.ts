@@ -140,6 +140,7 @@ const filtersKey = () =>
     state.dayMode,
     state.ad,
     Object.keys(state.adFix).length,
+    Object.values(state.refFix).join(""), // (a ✓ turned into ✗ counts too)
     state.hidden.length,
     Object.keys(state.catFix).length,
     placeNow()?.n ?? 0,

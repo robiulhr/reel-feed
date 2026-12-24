@@ -412,6 +412,12 @@ On a **Facebook page's screen** and on a **YouTube channel's screen** (when the 
 - **Sync behaviour** (`sync.ts`): own changes push after 0.8 s; a failed save retries after 3 s, 10 s, 30 s, 1 min, 2 min (not after a log-out); four conflicts in a row used to end as a silent "success" and are now a visible, retried problem. The browser still keeps a working copy (offline use, instant screens) but the cloud file is what other devices and tabs read; the browser copy is a cache plus a short list of unsent changes.
 - Tests: `tests/unit/activity.test.ts` (recording, merge, version, sync timing/retries/conflicts with a pretend cloud and a controlled clock, status wording) and `tests/e2e/activity.spec.ts`.
 
+## 6j. Animated Video References: your ✓ / ✗ answers — `src/refanswer.ts`, `src/animref.ts`, `scripts/refanswers.ts`
+- **⋯ menu → ✓ Belongs / ✗ Doesn't belong**, on videos of the list's channels (the built-in ones and any you put in the list). The row says how the video is sorted now. ✗ while you watch the list goes on to the next video; Undo, or the same button again, goes back to automatic.
+- Your answer always wins: ✓ = shown under Brand & marketing, ✗ = shown only under All videos. A ✓ video the sorting knew nothing about has no region, so it is left out while a region is picked.
+- **Data:** `refFix` is `{ videoId: 1 | 0 }`, changed by `refFix` operations, in backups and in the synced file (now **version 13**: an older open app must be reloaded before it syncs again).
+- **Teaching the sorting of new videos:** Menu → Sorting → **Save my answers as a file**, then `npm run train:ref -- <that file>` puts them in `ref/training.tsv` and learns again (about a minute). Commit `ref/` to use it.
+
 ## 6i. Search — `src/search.ts`, `src/searchcore.ts`
 
 The **🔍** button in the top bar (or press **/**) opens one search for everything of yours.

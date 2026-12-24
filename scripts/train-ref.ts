@@ -2,24 +2,40 @@
  * Learns the small model for "Animated Video References" from the hand-labelled videos in ref/training.tsv
  * (one line per video: id, channel, tier B/M/S/E/?/N, region I/B/A/W/G or -, title) and writes ref/model.json.
  *
- *   npm run train:ref            learn, print how accurate it is on videos it did not see, write the model
+ *   npm run train:ref                    learn, print how accurate it is on videos it did not see, write the model
+ *   npm run train:ref -- answers.tsv     first put your ✓ / ✗ answers in training.tsv (the file from Menu → Sorting)
  *
- * Fix a label in ref/training.tsv (or add lines) and run it again to teach the model your corrections.
+ * Or fix a label in ref/training.tsv (or add lines) and run it again to teach the model your corrections.
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { features, fit, type Model, probability, slim } from "./refmodel";
+import { applyAnswers, parseAnswers, type RefRow } from "./refanswers";
+import { features, fit, guessRegion, type Model, probability, slim } from "./refmodel";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
-const rows = readFileSync(join(ROOT, "ref/training.tsv"), "utf8")
+const TRAINING = join(ROOT, "ref/training.tsv");
+let labels: RefRow[] = readFileSync(TRAINING, "utf8")
   .split(/\r?\n/)
   .filter(Boolean)
   .map((l) => {
     const [id, ch, tier, region, ...t] = l.split("\t");
-    const title = t.join("\t");
-    return { id, ch, tier, region, title, f: features(title, ch) };
+    return { id, ch, tier, region, title: t.join("\t") };
   });
+
+const answersFile = process.argv[2];
+if (answersFile) {
+  const answers = parseAnswers(readFileSync(answersFile, "utf8"));
+  if (!answers.length) throw new Error(`No ✓ / ✗ answers found in ${answersFile}`);
+  const { reg } = JSON.parse(readFileSync(join(ROOT, "ref/model.json"), "utf8")) as { reg: Record<"I" | "A" | "W", Model> };
+  const r = applyAnswers(labels, answers, (title, ch) => guessRegion(reg, title, features(title, ch)));
+  labels = r.rows;
+  if (r.changed + r.added) writeFileSync(TRAINING, `${labels.map((x) => [x.id, x.ch, x.tier, x.region, x.title].join("\t")).join("\n")}\n`);
+  console.log(
+    `${answers.length} answers: ${r.changed} labels changed, ${r.added} videos added, ${answers.length - r.changed - r.added} already right`,
+  );
+}
+const rows = labels.map((r) => ({ ...r, f: features(r.title, r.ch) }));
 
 const strong = (t: string) => t === "B" || t === "M" || t === "S";
 const relevant = (t: string) => t !== "N" && t !== "?";

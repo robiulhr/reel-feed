@@ -12,7 +12,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { ANIMREF_CHANNELS, ANIMREF_MORE } from "../src/animref";
-import { features, type Model, probability } from "./refmodel";
+import { features, guessRegion, type Model, probability } from "./refmodel";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const OUT = join(ROOT, "public/data/ref.json");
@@ -29,7 +29,6 @@ const model = JSON.parse(readFileSync(join(ROOT, "ref/model.json"), "utf8")) as 
   strong: Model;
   reg: Record<"I" | "B" | "A" | "W", Model>;
 };
-const BANGLA = /[ঀ-৿]|bangladesh|dhaka|bkash|walton|daraz|aarong|grameenphone|\btaka\b|\bpran\b|bashundhara|\bsquare\b.*pharma/i;
 
 const s: string[] = [];
 const e: string[] = [];
@@ -57,10 +56,7 @@ for (const file of ["shorts", "long"]) {
       const f = features(v[2], h);
       const p = probability(model.rel, f);
       level = p < 0.45 ? 0 : p >= 0.5 && probability(model.strong, f) >= 0.5 ? 2 : 1;
-      if (level) {
-        const best = (["I", "A", "W"] as const).map((k) => [k, probability(model.reg[k], f)] as const).sort((a, b) => b[1] - a[1])[0];
-        region = BANGLA.test(v[2]) ? "B" : best[1] >= 0.5 ? best[0] : "G";
-      }
+      if (level) region = guessRegion(model.reg, v[2], f);
     }
     if (!level) continue;
     (level === 2 ? s : e).push(v[0]);

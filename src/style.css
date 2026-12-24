@@ -697,6 +697,17 @@ h2 {
   min-width: 0;
   padding-inline: 0;
 }
+#refRow > span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* Menu → Sorting: your ✓ / ✗ answers, apart from the list below */
+.sort-answers {
+  padding-bottom: 14px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid var(--line);
+}
 .sheet-inner .speed-row button.on {
   background: var(--text);
   color: var(--bg);

@@ -167,7 +167,7 @@ function csv(rows: Row[]) {
   ].join("\n");
 }
 
-function download(name: string, text: string) {
+export function download(name: string, text: string) {
   const a = el("a");
   a.href = URL.createObjectURL(new Blob(["﻿", text], { type: "text/csv;charset=utf-8" }));
   a.download = name;

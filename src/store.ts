@@ -1,5 +1,6 @@
 import { type CatId, catLabel, LEGACY, type Lang, normCats } from "./categories";
 import { adLabel, isAd, normAdFix } from "./adtype";
+import { normRefFix, type RefFix } from "./animref";
 import { applyPlaylistOp, mergePlaylists, normPlaylists, type Playlist, type PlaylistOp } from "./playlistdata";
 import { applyTopicOp, mergeTopics, normTopics, type Topic, type TopicOp } from "./topicdata";
 import type { Tab, Win } from "./types";
@@ -16,6 +17,7 @@ export interface Shared {
   hist: HistItem[]; // watch history, newest first
   catFix: Record<string, CatId[]>; // your category fixes per Short (main first) — they always win
   adFix: Record<string, string>; // your ad-type fixes per Famous Brand Ads video (adtype.ts) — they always win
+  refFix: RefFix; // your ✓ / ✗ per Animated Video References video (animref.ts) — they always win
   lists: ChList[]; // your channel lists (Competitors, Inspiration…), each with its own feed and Saved view
   manual: ManualVideo[]; // Facebook videos you added by link, newest first (the Added page)
   fbPages: FbPage[]; // the Facebook pages those videos come from
@@ -263,6 +265,7 @@ export type Op =
   | { t: "histClear" }
   | { t: "catFix"; id: string; cats: CatId[] } // empty cats = back to automatic
   | { t: "adFix"; id: string; ad: string } // "" = back to the automatic ad type
+  | { t: "refFix"; id: string; a: 0 | 1 | null } // 1 belongs, 0 doesn't, null = back to automatic
   | { t: "listNew"; id: string; name: string; icon: string }
   | { t: "listEdit"; id: string; name: string; icon: string }
   | { t: "listDrop"; id: string } // delete the list (not its channels)
@@ -292,6 +295,7 @@ export const SHARED_KEYS = [
   "hist",
   "catFix",
   "adFix",
+  "refFix",
   "lists",
   "manual",
   "fbPages",
@@ -312,6 +316,7 @@ export const emptyShared = (): Shared => ({
   hist: [],
   catFix: {},
   adFix: {},
+  refFix: {},
   lists: defaultLists(),
   manual: [],
   fbPages: [],
@@ -391,7 +396,7 @@ export const VIEW_BANDS: [number, number][] = [
   [1_000_000, 5_000_000],
 ];
 export const VIEW_MINS = [...new Set(VIEW_BANDS.map(([a]) => a))];
-export const FILE_VERSION = 12; // 3: channel lists. 4: added Facebook videos. 5: notes. 6: activity log. 7: topics. 8: playlists. 9: reminders on topics. 10: labels on topics. 11: starred topics. 12: ad-type fixes (older apps must not write the file and drop them)
+export const FILE_VERSION = 13; // 3: channel lists. 4: added Facebook videos. 5: notes. 6: activity log. 7: topics. 8: playlists. 9: reminders on topics. 10: labels on topics. 11: starred topics. 12: ad-type fixes. 13: ✓ / ✗ answers (older apps must not write the file and drop them)
 
 export function migrateLocal(raw: Partial<State> & Record<string, unknown>): State {
   const s = { ...defaults(), ...raw } as State;
@@ -410,6 +415,7 @@ export function migrateLocal(raw: Partial<State> & Record<string, unknown>): Sta
   }
   s.cats = normCats(s.cats);
   s.adFix = normAdFix(raw.adFix);
+  s.refFix = normRefFix(raw.refFix);
   if (!isAd(s.ad)) s.ad = "";
   s.lists = normLists(raw.lists);
   s.manual = normManual(raw.manual);
@@ -492,7 +498,7 @@ export function onOtherTab(fn: () => void) {
 }
 const sizes = (s: State) =>
   [s.saved, s.hidden, s.bad, s.hist, s.manual, s.lists, s.fbPages, s.topics, s.playlists].map((a) => a.length).join() +
-  [s.seen, s.notes, s.catFix, s.adFix, s.affCh].map((o) => Object.keys(o).length).join();
+  [s.seen, s.notes, s.catFix, s.adFix, s.refFix, s.affCh].map((o) => Object.keys(o).length).join();
 
 /** Adds what other tabs saved since this one last looked. Returns true if it added anything. */
 function takeInOtherTabs(): boolean {
@@ -662,6 +668,10 @@ export function applyOp(s: Shared, op: Op) {
       if (isAd(op.ad)) s.adFix[op.id] = op.ad;
       else delete s.adFix[op.id];
       break;
+    case "refFix":
+      if (op.a === 0 || op.a === 1) s.refFix[op.id] = op.a;
+      else delete s.refFix[op.id];
+      break;
     case "catFix": {
       const cats = normCats(op.cats);
       if (cats.length) s.catFix[op.id] = cats;
@@ -769,6 +779,7 @@ export const SNAP_KEYS = [
   "hist",
   "catFix",
   "adFix",
+  "refFix",
   "lists",
   "manual",
   "fbPages",
@@ -807,6 +818,7 @@ export function applyRestore(s: Shared, d: Snap, mode: "merge" | "replace") {
   for (const [k, v] of Object.entries(d.affCat ?? {})) if (!(k in s.affCat)) s.affCat[k] = v;
   for (const [id, cats] of Object.entries(d.catFix ?? {})) if (!(id in s.catFix)) s.catFix[id] = cats;
   for (const [id, ad] of Object.entries(normAdFix(d.adFix))) if (!(id in s.adFix)) s.adFix[id] = ad;
+  for (const [id, a] of Object.entries(normRefFix(d.refFix))) if (!(id in s.refFix)) s.refFix[id] = a;
   if (d.lists) mergeLists(s, d.lists);
   mergeManual(s, d);
   for (const [id, n] of Object.entries(normNotes(d.notes))) applyOp(s, { t: "note", id, x: n.x, at: n.at, ti: n.ti });
@@ -882,6 +894,16 @@ export function describeOp(op: Op, s: Shared): ActivityEntry | null {
       return entry("channel", `Showed the channel ${op.h} again`, op.h);
     case "adFix":
       return entry("category", op.ad ? `Changed a video's ad type to ${adLabel(op.ad)}` : "Set a video's ad type back to automatic", op.id);
+    case "refFix":
+      return entry(
+        "category",
+        op.a === 1
+          ? "Said a video belongs in Animated Video References"
+          : op.a === 0
+            ? "Said a video doesn't belong in Animated Video References"
+            : "Set a video in Animated Video References back to automatic",
+        op.id,
+      );
     case "catFix":
       return entry(
         "category",
@@ -1007,6 +1029,7 @@ export interface StateFile {
   hist?: HistItem[];
   catFix?: Record<string, CatId[]>;
   adFix?: Record<string, string>;
+  refFix?: RefFix;
   lists?: ChList[];
   manual?: ManualVideo[];
   fbPages?: FbPage[];
@@ -1032,6 +1055,7 @@ export function toFile(s: Shared): StateFile {
     hist: s.hist,
     catFix: s.catFix,
     adFix: s.adFix,
+    refFix: s.refFix,
     lists: s.lists,
     manual: s.manual,
     fbPages: s.fbPages,
@@ -1066,6 +1090,7 @@ export function fromFile(f: Partial<StateFile> | null): Shared {
     if (c.length) s.catFix[id] = c;
   }
   s.adFix = normAdFix(f.adFix);
+  s.refFix = normRefFix(f.refFix);
   s.lists = normLists(f.lists);
   s.manual = normManual(f.manual);
   s.fbPages = normPages(f.fbPages);
@@ -1092,6 +1117,7 @@ export function mergeInto(base: Shared, local: Shared) {
   for (const [k, v] of Object.entries(local.affCat)) if (!(k in base.affCat)) base.affCat[k] = v;
   for (const [id, cats] of Object.entries(local.catFix ?? {})) if (!(id in base.catFix)) base.catFix[id] = cats;
   for (const [id, ad] of Object.entries(local.adFix ?? {})) if (!(id in base.adFix)) base.adFix[id] = ad;
+  for (const [id, a] of Object.entries(normRefFix(local.refFix))) if (!(id in base.refFix)) base.refFix[id] = a;
   mergeLists(base, local.lists ?? []);
   mergeManual(base, local);
   for (const [id, n] of Object.entries(local.notes ?? {})) applyOp(base, { t: "note", id, x: n.x, at: n.at, ti: n.ti });
@@ -1114,6 +1140,7 @@ export function sharedOf(s: State): Shared {
     hist: s.hist ?? [],
     catFix: s.catFix ?? {},
     adFix: s.adFix ?? {},
+    refFix: s.refFix ?? {},
     lists: s.lists ?? defaultLists(),
     manual: s.manual ?? [],
     fbPages: s.fbPages ?? [],

@@ -5,6 +5,7 @@
  */
 import { type CatId, catInfo, catLabel, GROUPS, type GroupId, groupCats, groupInfo, groupOf, type Lang } from "./categories";
 import { adLabel, adOf } from "./adtype";
+import { ANIMREF_ID, isRefChannel } from "./animref";
 import { pickCategories } from "./catpicker";
 import { bindFilterBar, bindMix, LANG_OPTS, renderFilterBar, WINS } from "./filters";
 import { videoCats, whyOf } from "./rank";
@@ -12,7 +13,6 @@ import { act, persist, state } from "./store";
 import { renderChannelsPanel, showFacebook } from "./channels";
 import { openSimilar } from "./similar";
 import { renderHistory } from "./history";
-import { renderSorting } from "./sorting";
 import { clickable, modal } from "./a11y";
 import { ago, btn, el, nowSec } from "./dom";
 import { resumable } from "./resume";
@@ -206,7 +206,10 @@ export function renderPanel() {
       if (panelTab === "activity" && mine === drawn) swap(() => m.renderActivity(body, () => openPanel("activity"), feed.byId, app));
     });
   else if (panelTab === "hidden") renderHidden(body);
-  else if (panelTab === "sorting") renderSorting(body, app, () => openPanel("sorting"));
+  else if (panelTab === "sorting")
+    void import("./sorting").then((m) => {
+      if (panelTab === "sorting" && mine === drawn) swap(() => m.renderSorting(body, app, () => openPanel("sorting")));
+    });
   else if (panelTab === "api")
     void import("./usage").then((m) => {
       if (panelTab === "api" && mine === drawn) swap(() => m.renderUsagePanel(body, feed.ds, ago));
@@ -566,6 +569,7 @@ function bindSheet() {
     else if (a === "channel") exploreCurrent();
     else if (a === "fixcat") cur.fb ? void editAdded(cur) : fixCategory(cur);
     else if (a === "adtype") void afterSheet(() => fixAdType(cur));
+    else if (a === "refyes" || a === "refno") void import("./refanswer").then((m) => m.answerRef(cur, a === "refyes" ? 1 : 0));
     else if (a === "fbadd") void fbVideoDialog();
     else if (a === "fbpage") {
       const p = fbPageOf(state, cur, feed.ds.channels[cur.ch]?.h ?? "");
@@ -607,6 +611,7 @@ function renderSheetFor(s: Short) {
     adBtn.hidden = fb || !videoCats(s, state).includes("brandads");
     adBtn.textContent = `📺 Ad type: ${ad ? adLabel(ad) + (guessed ? " ?" : "") : "not set"}…`;
   }
+  renderRefRow(s);
   const pageBtn = b("fbpage");
   if (pageBtn) pageBtn.hidden = !page?.url;
   const del = b("fbdel");
@@ -688,6 +693,20 @@ async function fixAdType(s: Short) {
   renderMeta();
   if (state.ad) resetFeed(); // the ad-type filter is on: the video may no longer belong
   toast(next ? `Saved: ${adLabel(next)}` : "Back to the automatic ad type");
+}
+
+// ---------- Animated Video References: ✓ belongs / ✗ doesn't ----------
+/** Shown on videos of the list's channels (the built-in ones, and any you put in the list yourself). */
+function renderRefRow(s: Short) {
+  const row = els.moreSheet.querySelector<HTMLElement>("#refRow");
+  if (!row) return;
+  const h = feed.ds.channels[s.ch]?.h ?? "";
+  row.hidden = !!s.fb || !(isRefChannel(h) || listById(ANIMREF_ID)?.ch.includes(h));
+  if (row.hidden) return;
+  // watching the list: on top, so going through many videos needs no scrolling; elsewhere it's down with the category
+  if (state.list === ANIMREF_ID) row.parentElement?.prepend(row);
+  else row.parentElement?.querySelector('[data-a="hide"]')?.before(row);
+  void import("./refanswer").then((m) => feed.cur === s && m.fillRefRow(row, s));
 }
 
 // ---------- top bar: tabs, time range, language, categories ----------

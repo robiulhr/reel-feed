@@ -1,4 +1,5 @@
 /**
+ * On top: your ✓ / ✗ answers for the Animated Video References, as a file the sorting can learn from.
  * Menu → Sorting: Shorts whose categories were only guessed (their title, tags and description said
  * nothing), most viewed first. Confirm the guess or pick the right categories — your answer is final,
  * syncs to your other devices, and shows which keywords the rules are missing.
@@ -8,6 +9,7 @@ import { catLabel } from "./categories";
 import { pickCategories } from "./catpicker";
 import { btn, el, viewsDate } from "./dom";
 import { isGuessed, videoCats } from "./rank";
+import { answersBox } from "./refanswer";
 import { act, state } from "./store";
 import { longNow } from "./data";
 import type { Dataset, Short } from "./types";
@@ -31,6 +33,8 @@ export function renderSorting(body: HTMLElement, app: AppApi, rerender: () => vo
   guessed.sort((a, b) => b.v - a.v);
   const fixed = Object.keys(state.catFix).length;
 
+  const answers = answersBox(sets);
+  if (answers) body.append(answers);
   body.append(
     el(
       "p",

@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
-import { closeTips, expect, menuPage, reload, swipe, test } from "./fixtures";
+import { makeDataset } from "../fixtures/data";
+import { closeTips, expect, gotoStart, menuPage, reload, swipe, test } from "./fixtures";
 
 /** The video on screen finishes (the test player's "ended" event). */
 const endVideo = (page: Page) =>
@@ -216,6 +217,66 @@ test.describe("sleep mode", () => {
 });
 
 test.describe("Animated Video References", () => {
+  test("✓ / ✗ in the ⋯ menu: ✗ goes on to the next video, Undo and a second tap take it back, answers can be saved", async ({
+    app: page,
+  }) => {
+    // the made-up channels go in the list, and all their videos were judged as brand & marketing
+    const ids = makeDataset().videos.map((v) => v.id);
+    await page.route("**/data/ref.json", (r) => r.fulfill({ json: { s: ids.join(" "), e: "", r: {} } }));
+    await page.addInitScript(() => {
+      if (sessionStorage.getItem("seeded")) return; // once: the app saves over it from then on
+      sessionStorage.setItem("seeded", "1");
+      const s = JSON.parse(localStorage.getItem("ecomgy-reel-feed.v1") ?? "{}");
+      s.lists.find((l: { id: string }) => l.id === "animref").ch = ["@alpha", "@ads", "@founder"];
+      localStorage.setItem("ecomgy-reel-feed.v1", JSON.stringify(s));
+    });
+    await gotoStart(page);
+    await closeTips(page);
+    await page.locator('#chips button[data-list="animref"]').click();
+    await expect(page.locator('#chips button[data-ref="1"]')).toHaveText("🏷️ Brand & marketing");
+    const title = page.locator("#title");
+    const yes = page.getByRole("button", { name: "✓ Belongs" });
+    const no = page.getByRole("button", { name: "✗ Doesn’t belong" });
+    const answers = () =>
+      page.evaluate(() => Object.values(JSON.parse(localStorage.getItem("ecomgy-reel-feed.v1") ?? "{}").refFix ?? {}).join());
+
+    await expect(title).not.toBeEmpty();
+    const first = await title.textContent();
+    await page.locator("#moreBtn").click();
+    await expect(page.locator("#refRow")).toContainText("🎞️ Video References: brand & marketing");
+    // on top while you watch the list: both buttons are in view without scrolling
+    await expect(no).toBeInViewport({ ratio: 1 });
+    await expect(yes).toHaveAttribute("aria-pressed", "false");
+    await no.click();
+    await expect(page.locator(".toast")).toContainText("✗ Taken out of the list");
+    await expect(title).not.toHaveText(first!); // on to the next video
+    await expect.poll(answers).toBe("0");
+    await page.locator(".toast").getByRole("button", { name: "Undo" }).click();
+    await expect.poll(answers).toBe("");
+
+    // ✓ stays on the video, shows as your answer, and a second tap takes it back
+    const second = await title.textContent();
+    await page.locator("#moreBtn").click();
+    await yes.click();
+    await expect(page.locator(".toast")).toContainText("✓ Belongs in the list");
+    await expect(title).toHaveText(second!);
+    await page.locator("#moreBtn").click();
+    await expect(yes).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator("#refRow")).toContainText("your answer");
+    await yes.click();
+    await expect.poll(answers).toBe("");
+    await page.locator("#moreBtn").click();
+    await yes.click();
+    await expect.poll(answers).toBe("1");
+
+    // Menu → Sorting: the answers as a file
+    await menuPage(page, "sorting");
+    await expect(page.locator(".sort-answers")).toContainText("you said ✓ to 1 and ✗ to 0");
+    const got = page.waitForEvent("download");
+    await page.getByRole("button", { name: "⬇ Save my answers as a file" }).click();
+    expect((await got).suggestedFilename()).toBe("animated-video-answers.tsv");
+  });
+
   test("the list is there from the start, with its Brand & marketing and region switches", async ({ app: page }) => {
     await closeTips(page);
     const chip = page.locator('#chips button[data-list="animref"]');

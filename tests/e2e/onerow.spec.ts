@@ -39,6 +39,10 @@ test.describe("small phone: rows of buttons stay one row", () => {
     await closeTips(page);
     await page.locator("#moreBtn").click();
     await expect(page.locator("#moreSheet")).toBeVisible();
+    // (✓ / ✗ is only there on the Animated Video References channels)
+    await page.evaluate(() => {
+      document.getElementById("refRow")!.hidden = false;
+    });
     expect(await rowProblems(page, "#moreSheet .speed-row")).toEqual([]);
   });
 

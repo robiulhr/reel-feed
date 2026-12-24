@@ -68,7 +68,7 @@ describe("notes", () => {
   it("goes to the GitHub file (version 12) and back; broken entries are dropped", () => {
     applyOp(s, { t: "note", id: "v1", x: "keep", at: 10, ti: "T" });
     const file = JSON.parse(JSON.stringify(toFile(s)));
-    expect(file.v).toBe(12);
+    expect(file.v).toBe(13);
     expect(fromFile(file).notes).toEqual({ v1: { x: "keep", at: 10, ti: "T" } });
     expect(normNotes({ ok: { x: "yes", at: 1 }, empty: { x: "  ", at: 2 }, bad: 5, "": { x: "no id", at: 1 } })).toEqual({
       ok: { x: "yes", at: 1, ti: "" },

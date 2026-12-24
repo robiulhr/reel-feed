@@ -505,6 +505,15 @@ export function hideChannel() {
   next();
 }
 
+/** You said the video on screen doesn't belong in this feed: go on to the next one, without starting the feed over. */
+export function dropCurrent() {
+  if (!feed.cur) return;
+  const id = feed.cur.id;
+  feed.queue = feed.queue.filter((s) => s.id !== id);
+  feed.cur = null; // no learning signal: it was in the wrong place, not disliked
+  next();
+}
+
 /** Channels removed/hidden/re-categorised: drop them from the upcoming queue (and skip the current one). */
 export function onFeedChange() {
   const gone = (s: Short) => {

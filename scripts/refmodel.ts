@@ -36,6 +36,14 @@ export function probability(m: Model, feats: string[]): number {
   return 1 / (1 + Math.exp(-z));
 }
 
+const BANGLA = /[ঀ-৿]|bangladesh|dhaka|bkash|walton|daraz|aarong|grameenphone|\btaka\b|\bpran\b|bashundhara|\bsquare\b.*pharma/i;
+/** Which part of the world a relevant video is about: B Bangladesh, I India, A other Asia, W outside Asia, G no country. */
+export function guessRegion(reg: Record<"I" | "A" | "W", Model>, title: string, feats: string[]): string {
+  if (BANGLA.test(title)) return "B";
+  const best = (["I", "A", "W"] as const).map((k) => [k, probability(reg[k], feats)] as const).sort((a, b) => b[1] - a[1])[0];
+  return best[1] >= 0.5 ? best[0] : "G";
+}
+
 /** Learns a binary model (class-balanced, L2). rows: features + 0/1. Deterministic. */
 /** maxW caps how much more a rare "yes" example counts than a "no" (Infinity = fully balanced). */
 export function fit(rows: { f: string[]; y: 0 | 1 }[], epochs = 25, lr = 0.2, l2 = 1e-5, maxW = Infinity): Model {

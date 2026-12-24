@@ -626,7 +626,7 @@ export function openChannel(app: AppApi, target: { chIndex?: number; info?: Exte
         results,
       );
       const now = Date.now() / 1000;
-      const brandTest = isRefChannel(info.handle) ? refTest(pageFilter.brand, "") : undefined;
+      const brandTest = isRefChannel(info.handle) ? refTest(pageFilter.brand, "", "", state.refFix) : undefined;
       const drawResults = () => {
         results.replaceChildren();
         const shown = items.filter(
