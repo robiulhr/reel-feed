@@ -4,6 +4,7 @@
  * Grid sorted Newest / Most viewed / Breakouts, filtered by category and time range;
  * tap a Short to swipe through just this channel.
  */
+import { adTag } from "./adtype";
 import { longNow } from "./data";
 import type { AppApi, ExternalChannelInfo } from "./app";
 import { type CatId, catInfo, catLabel, detectLang, normCats } from "./categories";
@@ -296,7 +297,7 @@ export function longCards(app: AppApi, vids: Short[], open: (s: Short) => void, 
       dur: s.d ? clock(s.d) : "",
       channel: ch?.n ?? "",
       avatar: ch?.thumb,
-      rest: `${app.fmt(s.v)} views · ${app.ago(s.p)}`,
+      rest: `${app.fmt(s.v)} views · ${app.ago(s.p)}${adTag(s, state)}`,
       thumb: app.thumb,
       open: () => open(s),
       href: toPath({ k: "watch", v: s.id }),

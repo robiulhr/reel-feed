@@ -20,6 +20,7 @@ import {
   setRefMode,
   setRefRegion,
 } from "./animref";
+import { adLabel, QUICK_ADS } from "./adtype";
 import { CATEGORIES, type CatId, catInfo, GROUPS, type GroupId, groupCats, groupOf, isPersonalGroup, type Lang } from "./categories";
 import { longNow } from "./data";
 import { el } from "./dom";
@@ -134,6 +135,15 @@ export function applyDays(days: string[], mode: "about" | "past") {
   resetFeed();
 }
 
+/** Pick an ad type (Famous Brand Ads topic); "" = all. */
+function applyAd(ad: string) {
+  if (ad === state.ad) return;
+  state.ad = ad;
+  persist();
+  renderFilterBar();
+  resetFeed();
+}
+
 // ---------- source and channel size: always on, beside the order tabs (or behind one chip in a narrow Shorts player) ----------
 const SIZE_NAME: Record<Size, string> = { s: "Small", m: "Medium", b: "Big" };
 
@@ -233,7 +243,8 @@ export function renderFilterBar() {
   const out: HTMLElement[] = [];
   const rest: HTMLElement[] = [];
   // "All" clears the topics, so it's only there when some are picked
-  if (state.cats.length) rest.push(chip("All", { cat: "" }, false, "All categories"));
+  // (not beside the ad types' own All: tapping the Brand ads chip takes it off)
+  if (state.cats.length && !state.cats.includes("brandads")) rest.push(chip("All", { cat: "" }, false, "All categories"));
   // 📅 Days and the major days coming up (once the calendar has loaded); picked days count as switched on
   if (dayHook.chips) for (const b of dayHook.chips()) (b.classList.contains("on") ? out : rest).push(b);
   else void loadDays();
@@ -277,8 +288,20 @@ export function renderFilterBar() {
       for (const c of groupCats(g.id).filter((x) => state.cats.includes(x)))
         out.push(chip(catInfo(c)!.short, { cat: c }, true, catInfo(c)!.label));
   }
+  // ad types, in the Famous Brand Ads topic: on Home (and wide screens) a few chips + More…, in the Shorts player one chip
+  if (state.cats.includes("brandads")) {
+    const cur = state.ad;
+    if (els.home.hidden && matchMedia("(max-width: 1199px)").matches)
+      out.push(chip(`${cur ? adLabel(cur) : "Ad type: All"} ▾`, { ad: "?" }, !!cur, "Ad type. Tap to pick one"));
+    else {
+      out.push(el("span", "chip-sep", "Ad type"));
+      out.push(chip("All", { ad: "" }, !cur, "All ad types"));
+      for (const k of cur && !QUICK_ADS.includes(cur) ? [cur, ...QUICK_ADS] : QUICK_ADS) out.push(chip(adLabel(k), { ad: k }, cur === k));
+      out.push(chip("More types…", { ad: "?" }, false, "More ad types"));
+    }
+  }
   out.push(...rest);
-  const room = Math.max(0, QUICK - (out.length - (state.cats.length ? 1 : 0)));
+  const room = Math.max(0, QUICK - out.filter((x) => !x.dataset.ad && x.tagName === "BUTTON").length + (rest[0]?.dataset.cat === "" ? 1 : 0));
   for (const g of quickOrder.filter((x) => groupState(state.cats, x) === "none").slice(0, room)) {
     const info = GROUPS.find((x) => x.id === g)!;
     out.push(chip(`${info.icon} ${info.label}`, { group: g }, false, info.label));
@@ -296,6 +319,14 @@ export function bindFilterBar() {
     if (!b) return;
     if (b.dataset.more) return void openFilters(true);
     if (b.dataset.day !== undefined) return dayHook.click?.(b.dataset.day);
+    if (b.dataset.ad !== undefined) {
+      if (b.dataset.ad !== "?") return applyAd(b.dataset.ad === state.ad ? "" : b.dataset.ad);
+      return void import("./adpick")
+        .then((m) => m.pickAd({ title: "Ad type", current: state.ad, all: true }))
+        .then((ad) => {
+          if (ad !== null) applyAd(ad);
+        });
+    }
     if (b.dataset.ref) {
       setRefMode(nextMode(refMode()));
       return apply({ ...state });

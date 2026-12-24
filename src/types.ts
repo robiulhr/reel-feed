@@ -36,7 +36,7 @@ export interface Short {
   d?: number; // length in seconds — only on long videos (long.json); Shorts don't have it
   dy?: string[]; // special days it's about, judged at the data refresh (days/); missing = old data or Facebook: the calendar's words decide
   ad?: string; // ad type (Famous Brand Ads videos)
-  lq?: 1; // the days / ad type were a guess (the model wasn't sure)
+  lq?: 1 | 2 | 3; // a guess (the model wasn't sure): 1 = the days, 2 = the ad type, 3 = both
 }
 
 /** One Shorts refresh and the YouTube API units it spent (written by scripts/fetch.ts). */

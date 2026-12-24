@@ -2,6 +2,7 @@
  * The feed: which Short is on screen, what comes next, going back, temporary lists
  * (a channel, "More like this", History, Saved), and swapping in newer data.
  */
+import { adTag } from "./adtype";
 import { catInfo, normCats } from "./categories";
 import { buildQueue, isGuessed, placeOf, videoCats } from "./rank";
 import { resumable, resumeClear, resumeGet, resumeKey, resumeSet } from "./resume";
@@ -450,6 +451,8 @@ export function renderMeta() {
   if (s) {
     const cats = videoCats(s, state);
     if (cats.length) bits.push(`${cats.map((c) => catInfo(c)?.short ?? c).join(" / ")}${isGuessed(s, state) ? " ?" : ""}`);
+    const tag = adTag(s, state);
+    if (tag) bits.push(tag.slice(3));
   }
   els.meta.textContent = bits.join(" · ");
 }

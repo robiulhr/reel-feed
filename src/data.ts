@@ -117,7 +117,7 @@ function label(s: unknown): Pick<Short, "dy" | "ad" | "lq"> {
   return {
     dy: d.replace("?", "").split(",").filter(Boolean),
     ...(a ? { ad: a.replace("?", "") } : {}),
-    ...(/\?/.test(`${d}${a}`) ? { lq: 1 as const } : {}),
+    ...(/\?/.test(`${d}${a}`) ? { lq: ((d.includes("?") ? 1 : 0) | (a.includes("?") ? 2 : 0)) as 1 | 2 | 3 } : {}),
   };
 }
 

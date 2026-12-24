@@ -7,9 +7,11 @@
  * Which Short or long video comes first follows the same ranking as the feed (the For You / Trending / … choice),
  * but the row is picked once per set of filters, so it doesn't reshuffle every time you come back.
  */
+import { adTag } from "./adtype";
 import { refKey } from "./animref";
 import { loadLong } from "./data";
 import { ago, compact, el, viewsDate } from "./dom";
+import { renderFilterBar } from "./filters";
 import { makerLine, openChannelOf, setLongSource } from "./explore";
 import { longCardEl } from "./longcard";
 import { app, feed, homeHook, playList, resumeFeed, resumeNote } from "./feed";
@@ -136,6 +138,8 @@ const filtersKey = () =>
     state.size.join(""),
     state.days.join(),
     state.dayMode,
+    state.ad,
+    Object.keys(state.adFix).length,
     state.hidden.length,
     Object.keys(state.catFix).length,
     placeNow()?.n ?? 0,
@@ -223,7 +227,12 @@ function shortCard(s: Short, i: number): HTMLElement {
   img.loading = "lazy";
   img.decoding = "async";
   thumb(img, s.id);
-  b.append(img, el("span", "home-short-t", s.t), makerLine(s, feed.ds, "home-short-ch"), el("span", "home-short-m", viewsDate(s)));
+  b.append(
+    img,
+    el("span", "home-short-t", s.t),
+    makerLine(s, feed.ds, "home-short-ch"),
+    el("span", "home-short-m", viewsDate(s) + adTag(s, state)),
+  );
   // (its name is the text on it: title, views)
   return b;
 }
@@ -236,7 +245,7 @@ function longCard(s: Short, open: () => void = () => openLong(s, longItems)): HT
     dur: s.d ? lengthLabel(s.d) : "",
     channel: ch?.n ?? "",
     avatar: ch?.thumb,
-    rest: `${compact(s.v)} views · ${ago(s.p)}`,
+    rest: `${compact(s.v)} views · ${ago(s.p)}${adTag(s, state)}`,
     thumb,
     open,
     href: toPath({ k: "watch", v: s.id }),
@@ -473,6 +482,7 @@ export function showHome() {
   if (!wasOpen) pool.pause(); // nothing plays behind Home
   els.tabbar.classList.remove("tb-hide");
   renderHome();
+  if (!wasOpen) renderFilterBar(); // the ad-type chips: several on Home, one in the Shorts player
   if (!wasOpen) {
     els.homeScroll.scrollTop = savedTop; // a hidden screen forgets where it was scrolled to
     lastTop = savedTop;
@@ -489,6 +499,7 @@ export function leaveHome() {
   els.tabbar.hidden = true; // (on wide screens the rail stays visible beside the feed: see style.css)
   homeHook.open = false;
   markRail("shorts");
+  renderFilterBar();
 }
 
 /** The Shorts tab: back to the swipe feed where it was. */

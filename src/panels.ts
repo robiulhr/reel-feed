@@ -4,6 +4,7 @@
  * Plus the top bar: feed tabs, time range, categories, and ‹ › buttons for rows that don't fit.
  */
 import { type CatId, catInfo, catLabel, GROUPS, type GroupId, groupCats, groupInfo, groupOf, type Lang } from "./categories";
+import { adLabel, adOf } from "./adtype";
 import { pickCategories } from "./catpicker";
 import { bindFilterBar, bindMix, LANG_OPTS, renderFilterBar, WINS } from "./filters";
 import { videoCats, whyOf } from "./rank";
@@ -564,6 +565,7 @@ function bindSheet() {
     if (a === "similar") openSimilar(app, cur);
     else if (a === "channel") exploreCurrent();
     else if (a === "fixcat") cur.fb ? void editAdded(cur) : fixCategory(cur);
+    else if (a === "adtype") void afterSheet(() => fixAdType(cur));
     else if (a === "fbadd") void fbVideoDialog();
     else if (a === "fbpage") {
       const p = fbPageOf(state, cur, feed.ds.channels[cur.ch]?.h ?? "");
@@ -598,6 +600,13 @@ function renderSheetFor(s: Short) {
   if (open) open.textContent = fb ? "↗ Open video on Facebook" : "↗ Open on YouTube";
   const fix = b("fixcat");
   if (fix) fix.textContent = fb ? "✎ Edit or ↻ refresh this video (title, views, page…)" : "🏷 Wrong category?";
+  const adBtn = b("adtype");
+  if (adBtn) {
+    // only on Famous Brand Ads videos: what kind of ad it is (yours, or the refresh's judgement; ? = a guess)
+    const { ad, guessed } = adOf(s, state);
+    adBtn.hidden = fb || !videoCats(s, state).includes("brandads");
+    adBtn.textContent = `📺 Ad type: ${ad ? adLabel(ad) + (guessed ? " ?" : "") : "not set"}…`;
+  }
   const pageBtn = b("fbpage");
   if (pageBtn) pageBtn.hidden = !page?.url;
   const del = b("fbdel");
@@ -658,6 +667,27 @@ async function fixCategory(s: Short) {
   act({ t: "catFix", id: s.id, cats: cats.join() === auto.join() ? [] : cats });
   renderMeta();
   toast(cats.length ? `Saved: ${cats.map(catLabel).join(", ")}` : "Back to automatic sorting");
+}
+
+// ---------- ad type (Famous Brand Ads videos) ----------
+async function fixAdType(s: Short) {
+  const fixed = state.adFix[s.id];
+  const { pickAd } = await import("./adpick");
+  const ad = await pickAd({
+    title: "What kind of ad is this?",
+    current: fixed ?? s.ad ?? "",
+    note: s.ad
+      ? `Judged automatically as: ${adLabel(s.ad)}${s.lq && s.lq & 2 ? " (a guess)" : ""}.${fixed ? " You changed it before." : ""}`
+      : "Not judged automatically yet.",
+    autoLabel: fixed ? "↺ Back to automatic" : undefined,
+  });
+  if (ad === null) return;
+  const next = ad === s.ad ? "" : ad;
+  if (next === (fixed ?? "")) return;
+  act({ t: "adFix", id: s.id, ad: next });
+  renderMeta();
+  if (state.ad) resetFeed(); // the ad-type filter is on: the video may no longer belong
+  toast(next ? `Saved: ${adLabel(next)}` : "Back to the automatic ad type");
 }
 
 // ---------- top bar: tabs, time range, language, categories ----------
