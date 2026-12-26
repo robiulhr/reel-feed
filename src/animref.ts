@@ -75,6 +75,7 @@ export const ANIMREF_MORE = [
   "@OriginCreator0",
   "@FactoHolic",
   "@ezExplains",
+  "@Thiswasdesiigned",
 ];
 
 /** Topics that already say "brand / marketing / sales" (the app's own sorting of a video, when it was not just a guess). */
@@ -130,7 +131,10 @@ export const FORMATS: { id: RefFormat; label: string }[] = [
   { id: "O", label: "🎬 Other" },
 ];
 /** Judged by looking at each channel's videos (handles in lower case). The rest of the list is talking head. */
-const ANIMATED = "zackdfilms theoutliners. quietwolfz dannodraws benonbrands nykentertain professorofai.official professorofhow".split(" ");
+const ANIMATED =
+  "zackdfilms theoutliners. quietwolfz dannodraws benonbrands nykentertain professorofai.official professorofhow thiswasdesiigned".split(
+    " ",
+  );
 const OTHER =
   "thinketh- thebrandsaga marketing.yatra1 ourfuture drshorts smartnonsense designbyarpit artshishh priyanshurax gyaninfinet ashishrastogi8340 business.heroes money_thesis afrozz06 askran_goyal therichtalkk newgenytshorts profitpocketlab curiouswolff livehindifacts storybinder1".split(
     " ",
