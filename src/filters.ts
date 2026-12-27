@@ -21,11 +21,13 @@ import {
   setRefRegion,
 } from "./animref";
 import { adLabel, QUICK_ADS } from "./adtype";
+import { chanPick } from "./chanpick";
 import { CATEGORIES, type CatId, catInfo, GROUPS, type GroupId, groupCats, groupOf, isPersonalGroup, type Lang } from "./categories";
 import { longNow } from "./data";
 import { el } from "./dom";
 import { app, feed, resetFeed } from "./feed";
 import { feedFilter, videoCats } from "./rank";
+import { resumable } from "./resume";
 import { persist, type Size, type Src, state, VIEW_BANDS } from "./store";
 import type { Dataset, Win } from "./types";
 import { confirmDialog, toast } from "./ui";
@@ -55,7 +57,7 @@ export const LANG_OPTS: [Lang | "all", string][] = [
 /** How many category chips sit in the top bar (the rest are one tap away under More). */
 const QUICK = 5;
 
-type Draft = { win: Win; minV: number; maxV: number; lang: Lang | "all"; cats: CatId[]; list: string; src: Src };
+type Draft = { win: Win; minV: number; maxV: number; lang: Lang | "all"; cats: CatId[]; list: string; src: Src; chans?: string[] };
 const isIslamic = (c: CatId) => isPersonalGroup(groupOf(c));
 
 /** Islamic/Learn and other topics don't mix: picking one kind starts a fresh pick. */
@@ -77,7 +79,7 @@ export const groupState = (cats: CatId[], g: GroupId): "all" | "some" | "none" =
 };
 
 /** Shorts per topic and per main category (any of the Short's categories) for a time range + views + language. */
-function counts(d: Pick<Draft, "win" | "minV" | "maxV" | "lang" | "list" | "src">) {
+function counts(d: Pick<Draft, "win" | "minV" | "maxV" | "lang" | "list" | "src" | "chans">) {
   const f = {
     ...state,
     win: d.win,
@@ -93,7 +95,7 @@ function counts(d: Pick<Draft, "win" | "minV" | "maxV" | "lang" | "list" | "src"
   // the filters rule Home's long videos too, so they are counted with the Shorts
   const sets = [feed.ds, longNow()].filter((x): x is Dataset => !!x);
   for (const ds of sets) {
-    const pass = feedFilter(ds, f);
+    const pass = feedFilter(ds, f, d.chans);
     for (const s of ds.videos) {
       if (!pass(s)) continue;
       const ks = videoCats(s, state);
@@ -117,10 +119,24 @@ function apply(d: Draft) {
   state.src = d.src;
   state.cats = d.cats;
   state.list = d.list;
+  if (d.chans) setPick(d.chans);
   persist();
   renderFilterBar();
   resetFeed();
 }
+
+/** Channels picked in Home's channel row: one more filter on top of the others (none = all channels). */
+function setPick(on: string[]) {
+  chanPick.on = on;
+  els.firstBtn.hidden = els.homeFirst.hidden = !resumable(state);
+}
+export function setChans(on: string[]) {
+  setPick(on);
+  renderFilterBar();
+  resetFeed();
+}
+/** A channel (or Facebook page) of the library by its handle, in lower case. */
+export const chanBy = (h: string) => [feed.ds, longNow()].flatMap((d) => d?.channels.find((c) => c.h.toLowerCase() === h) ?? [])[0];
 
 // ---------- special days (the calendar is in days.ts, loaded on its own) ----------
 export const dayHook: { chips?: () => HTMLElement[]; click?: (id: string) => void; open?: () => void } = {};
@@ -217,13 +233,14 @@ export function renderFilterBar() {
     (state.lang !== "all" ? 1 : 0) +
     (state.cats.length ? 1 : 0) +
     (state.list ? 1 : 0) +
-    (state.days.length ? 1 : 0);
+    (state.days.length ? 1 : 0) +
+    (chanPick.on.length ? 1 : 0);
   els.filtBtn.querySelector(".filt-n")!.textContent = active ? String(active) : "";
   els.filtBtn.setAttribute("aria-label", active ? `Filters, ${active} on` : "Filters");
   els.filtBtn.classList.toggle("on", active > 0);
 
   // biggest main categories for this time range + language (order only changes with those, so chips don't jump)
-  const key = `${feed.ds.generatedAt}|${state.win}|${state.minV}|${state.maxV}|${state.lang}|${state.src}|${state.size.join("")}|${state.days.join()}|${state.dayMode}|${state.list}|${refKey()}|${state.lists.map((l) => listSize(l)).join()}`;
+  const key = `${feed.ds.generatedAt}|${state.win}|${state.minV}|${state.maxV}|${state.lang}|${state.src}|${state.size.join("")}|${state.days.join()}|${state.dayMode}|${state.list}|${refKey()}|${state.lists.map((l) => listSize(l)).join()}|${chanPick.on.join()}`;
   if (key !== countsKey) {
     countsKey = key;
     const n = counts(state).group;
@@ -248,6 +265,15 @@ export function renderFilterBar() {
   // 📅 Days and the major days coming up (once the calendar has loaded); picked days count as switched on
   if (dayHook.chips) for (const b of dayHook.chips()) (b.classList.contains("on") ? out : rest).push(b);
   else void loadDays();
+  // channels picked in Home's channel row (many: one chip for all of them)
+  const only = chanPick.on;
+  if (only.length > 3)
+    out.push(chip(`${only.length} channels ✕`, { chan: "" }, true, `Only ${only.length} channels. Back to all channels`));
+  else
+    for (const h of only) {
+      const n = chanBy(h)?.n ?? h;
+      out.push(chip(`${n} ✕`, { chan: h }, true, `Only ${n}. Remove`));
+    }
   // your channel lists (Competitors, Inspiration…): each is a feed of its own
   const curList = state.list ? listById(state.list) : undefined;
   if (curList) out.push(chip(`${listLabel(curList)} ✕`, { list: "" }, true, `${curList.name} feed. Back to all channels`));
@@ -342,6 +368,7 @@ export function bindFilterBar() {
       setRefRegion(nextRegion(refRegion()));
       return apply({ ...state });
     }
+    if (b.dataset.chan !== undefined) return setChans(b.dataset.chan ? chanPick.on.filter((h) => h !== b.dataset.chan) : []);
     if (b.dataset.list !== undefined) return apply({ ...state, list: b.dataset.list });
     if (b.dataset.clear === "win") return apply({ ...state, win: "all" });
     if (b.dataset.clear === "minV") return apply({ ...state, minV: 0, maxV: 0 });
@@ -510,7 +537,7 @@ export async function openFilters(toTopics = false) {
   const reset = el("button", "filt-link", "Reset all");
   reset.type = "button";
   reset.onclick = () => {
-    Object.assign(d, { win: "all", minV: 0, maxV: 0, lang: "all", cats: [], list: "" });
+    Object.assign(d, { win: "all", minV: 0, maxV: 0, lang: "all", cats: [], list: "", chans: [] });
     update();
   };
   box.append(reset, lists, time.wrap, views.wrap, lang.wrap, topics);
@@ -550,9 +577,9 @@ export async function openFilters(toTopics = false) {
     }
     clear.hidden = !d.cats.length;
     const fs = { ...state, ...d };
-    const total = feed.ds.videos.filter(feedFilter(feed.ds, fs)).length;
+    const total = feed.ds.videos.filter(feedFilter(feed.ds, fs, d.chans)).length;
     const lds = longNow();
-    const longTotal = lds ? lds.videos.filter(feedFilter(lds, fs)).length : 0;
+    const longTotal = lds ? lds.videos.filter(feedFilter(lds, fs, d.chans)).length : 0;
     if (confirmBtn) {
       confirmBtn.textContent = total || longTotal ? `Show ${app.fmt(total + longTotal)} videos` : "Nothing matches";
       confirmBtn.title = longTotal ? `${app.fmt(total)} Shorts · ${app.fmt(longTotal)} long videos` : "";

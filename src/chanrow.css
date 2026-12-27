@@ -1,0 +1,70 @@
+/* Home's channel row (loaded with chanrow.ts) */
+.home-chans.none {
+  display: none;
+}
+.hc-row {
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 6px 8px 2px;
+}
+.hc-row::-webkit-scrollbar {
+  display: none;
+}
+.hc {
+  flex: none;
+  width: 72px;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 5px;
+  padding: 3px 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+.hc-face {
+  position: relative;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  background: var(--panel-2);
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 700;
+}
+.hc-face::before {
+  content: attr(data-l);
+}
+.hc-face img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.hc-name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hc.on {
+  color: var(--text);
+  font-weight: 700;
+}
+.hc.on .hc-face {
+  box-shadow:
+    0 0 0 2px var(--bg),
+    0 0 0 4px var(--accent);
+}
+.home-chans .home-arrow {
+  top: 20px;
+}

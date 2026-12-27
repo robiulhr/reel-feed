@@ -9,9 +9,10 @@
  */
 import { adTag } from "./adtype";
 import { refKey } from "./animref";
+import { chanPick } from "./chanpick";
 import { loadLong } from "./data";
 import { ago, compact, el, viewsDate } from "./dom";
-import { renderFilterBar } from "./filters";
+import { chanBy, renderFilterBar } from "./filters";
 import { makerLine, openChannelOf, setLongSource } from "./explore";
 import { longCardEl } from "./longcard";
 import { app, feed, homeHook, playList, resumeFeed, resumeNote } from "./feed";
@@ -144,6 +145,7 @@ const filtersKey = () =>
     state.hidden.length,
     Object.keys(state.catFix).length,
     placeNow()?.n ?? 0,
+    chanPick.on.join(),
   ].join("|");
 
 /** Where you got to in Most viewed / Breakouts (the Shorts row carries on from there, like the feed). */
@@ -204,6 +206,8 @@ function recompute(): { row: boolean; long: boolean } {
  */
 function playSimilar(s: Short, rowIndex: number) {
   fromHome = true;
+  // channels picked: only their Shorts, in the row's order
+  if (chanPick.on.length) return playList(chanPick.on.map((h) => chanBy(h)?.n ?? h).join(", "), rowItems, rowIndex);
   void import("./similar").then((m) => {
     const like = m.similarInLibrary({ ds: feed.ds }, s, 40).map((r) => r.short);
     const seen = new Set([s.id, ...like.map((x) => x.id)]);
@@ -218,6 +222,10 @@ function playSimilar(s: Short, rowIndex: number) {
     playList("More like this", list, 0);
   });
 }
+
+/** The channel row on top (chanrow.ts, loaded on its own). `fresh`: the Shorts row was picked again. */
+const drawChans = (fresh: boolean) =>
+  void import("./chanrow").then((m) => m.drawChans({ fresh, key: filtersKey, pick, shorts: rowItems, long: longDs, longItems }));
 
 // ---------- drawing ----------
 function shortCard(s: Short, i: number): HTMLElement {
@@ -369,6 +377,7 @@ function drawCont() {
     ? ds.videos
         .filter((s) => {
           const p = pos[s.id]?.[0] ?? 0;
+          if (chanPick.on.length && !chanPick.on.includes(ds.channels[s.ch]?.h.toLowerCase())) return false;
           return p > 5 && (!s.d || p < s.d - 15) && ds.channels[s.ch]?.st !== "removed";
         })
         .sort((a, b) => (pos[b.id]?.[1] ?? 0) - (pos[a.id]?.[1] ?? 0))
@@ -437,6 +446,7 @@ export function renderHome() {
   drawRemind();
   drawCont();
   const changed = recompute();
+  drawChans(changed.row);
   if (changed.row) drawRow();
   if (changed.long) drawLong();
   if (changed.row) {

@@ -5800,3 +5800,9 @@ a.hl-ch:hover {
 [hidden][hidden] {
   display: none;
 }
+
+/* Home: the channels under the filters, on top of the Shorts row (their height is kept while they load) */
+.home-chans {
+  position: relative;
+  min-height: 92px;
+}

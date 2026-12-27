@@ -83,10 +83,11 @@ function facebookLookupsInDev(): Plugin {
  * Raised JS 66 → 68 with the select-and-edit grid (the ☑ button on page and channel screens), the UI fixes of the
  *   screen-by-screen audit and the full-width note/topic chips: 65.0 kB. The edit sheet loads only when used.
  * Raised CSS 10 → 11 with playlists, sleep mode and the audit fixes: 9.6 kB.
+ * Raised JS 84 → 85.5 with the channel filter (the row itself loads after the start) and the fixes for several tabs open at once: 84.4 kB.
  * Parts loaded only when used (like "Add several at once") don't slow the start: they don't count in
  * `js`, and each has its own limit, `lazy`.
  */
-export const BUDGET_KB = { js: 84, css: 14.5, lazy: 10 }; // (raised for Home as the first screen, then for the long-video player, wide layout and header, then for topic reminders, then for the views ranges and the reversed orders)
+export const BUDGET_KB = { js: 85.5, css: 14.5, lazy: 10 }; // (raised for Home as the first screen, then for the long-video player, wide layout and header, then for topic reminders, then for the views ranges and the reversed orders)
 
 function sizeBudget(): Plugin {
   return {
@@ -95,9 +96,13 @@ function sizeBudget(): Plugin {
     generateBundle(_opts, bundle) {
       const total = { js: 0, css: 0 };
       const lazy: string[] = [];
+      // the styles of a part loaded on its own come with that part, not with the start
+      const lazyCss = new Set<string>();
+      for (const f of Object.values(bundle))
+        if (f.type === "chunk" && f.isDynamicEntry && !f.isEntry) for (const css of f.viteMetadata?.importedCss ?? []) lazyCss.add(css);
       for (const f of Object.values(bundle)) {
         const kind = f.fileName.endsWith(".js") ? "js" : f.fileName.endsWith(".css") ? "css" : null;
-        if (!kind) continue;
+        if (!kind || lazyCss.has(f.fileName)) continue;
         const src = f.type === "chunk" ? f.code : f.source;
         const kb = gzipSync(typeof src === "string" ? src : Buffer.from(src)).length / 1024;
         if (f.type === "chunk" && f.isDynamicEntry && !f.isEntry) {

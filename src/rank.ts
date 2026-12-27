@@ -1,3 +1,4 @@
+import { chanPick } from "./chanpick";
 import { adOf } from "./adtype";
 import { ANIMREF_ID, refFilter } from "./animref";
 import { type CatId, groupOf, isPersonalGroup } from "./categories";
@@ -20,7 +21,8 @@ export const shortInList = (l: { id: string; ch: string[] }, s: Short, chHandle:
   !!s.fb?.lists.includes(l.id) || l.ch.some((c) => c.toLowerCase() === chHandle.toLowerCase());
 
 /** The feed's filters (channel list, time range, language, categories, hidden channels) as a test for one Short. */
-export function feedFilter(ds: Dataset, st: FilterState): (s: Short) => boolean {
+export function feedFilter(ds: Dataset, st: FilterState, chans: string[] = chanPick.on): (s: Short) => boolean {
+  const only = chans.length ? new Set(chans) : undefined; // channels picked in Home's channel row
   const maxAge = (WIN_DAYS[st.win] ?? Infinity) * 86400;
   const minV = st.minV ?? 0;
   const maxV = st.maxV ?? 0;
@@ -40,6 +42,7 @@ export function feedFilter(ds: Dataset, st: FilterState): (s: Short) => boolean 
   return (s) => {
     const ch = ds.channels[s.ch];
     if (!ch || ch.st === "removed" || hidden.has(ch.h) || bad.has(s.id)) return false;
+    if (only && !only.has(ch.h.toLowerCase())) return false;
     if (inList && !inList.has(ch.h.toLowerCase()) && !s.fb?.lists.includes(st.list!)) return false;
     // Source: YouTube or Facebook Shorts only (a long video has a length and is always YouTube: it is not touched)
     if (src !== "all" && !s.d && (src === "fb") !== !!s.fb) return false;

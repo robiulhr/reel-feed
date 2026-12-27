@@ -2,6 +2,7 @@
  * Where you got to in Most viewed and Breakouts. Those two lists start the same every time, so the place you reached
  * (per order and filters) is kept on this device, and the feed carries on from there next time instead of from #1.
  */
+import { chanPick } from "./chanpick";
 import type { State } from "./store";
 
 const KEY = "rf.resume";
@@ -24,9 +25,12 @@ export const resumeKey = (st: State) =>
     st.list,
     st.src === "all" ? "" : st.src,
     st.src === "fb" || st.size.length === 3 ? "" : st.size.join(""),
+    ...chanPick.on,
     st.days.length ? `${st.days.join(",")}${st.dayMode === "past" ? "!" : ""}` : "",
   ].join("|");
-export const resumable = (st: State) => (st.tab === "top" && !st.rev) || (st.tab === "popular" && st.bk === "score" && !st.bkGroup);
+/** (Not while channels are picked in Home's channel row: that is a list of its own, from #1.) */
+export const resumable = (st: State) =>
+  !chanPick.on.length && ((st.tab === "top" && !st.rev) || (st.tab === "popular" && st.bk === "score" && !st.bkGroup));
 
 function load(): Record<string, Resume> {
   try {
