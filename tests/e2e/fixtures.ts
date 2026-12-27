@@ -302,12 +302,14 @@ export async function reload(page: Page) {
   return again(() => page.reload());
 }
 
-/** Opens the app's start address. A load that is still finishing from the page before can abort this one (net::ERR_ABORTED): try again once. */
+/** Opens the app's start address. A load that is still finishing from the page before can abort this one (net::ERR_ABORTED): try again once.
+ *  The "?start" matters: asking for the very address the page is on counts as a reload, and if the app changes its address to the
+ *  playing Short (/v/…) at that moment, the browser reloads the Short instead of opening the start page. */
 export async function gotoStart(page: Page) {
   try {
-    await page.goto("/");
+    await page.goto("/?start");
   } catch {
     await page.waitForTimeout(300);
-    await page.goto("/");
+    await page.goto("/?start");
   }
 }
