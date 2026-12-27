@@ -92,9 +92,12 @@ test.describe("Facebook pages in Channels", () => {
     await expect(page.locator("#pageBody .scard")).toHaveCount(1);
   });
 
-  test("Rename changes its name; Remove takes its videos out, with Undo", async ({ app: page }) => {
+  test("Rename changes its name; Remove takes its videos out, with Undo (also back in Saved)", async ({ app: page }) => {
     await closeTips(page);
     await addVideo(page);
+    await page.locator(".fb-card").getByRole("button", { name: "♡ Save" }).click();
+    const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem("ecomgy-reel-feed.v1") ?? "{}").saved?.length ?? 0);
+    await expect.poll(saved).toBe(1);
     await openChannels(page);
     const body = page.locator("#panelBody");
     await body.getByRole("button", { name: "📘 Facebook" }).click();
@@ -108,9 +111,11 @@ test.describe("Facebook pages in Channels", () => {
     await body.getByRole("button", { name: "Remove" }).click();
     await page.locator(".dlg").getByRole("button", { name: "Remove" }).click();
     await expect(body.locator(".ch-item")).toHaveCount(0);
+    await expect.poll(saved).toBe(0);
     await page.locator(".toast").getByRole("button", { name: "Undo" }).click();
     await expect(body.locator(".ch-item")).toContainText("Boost Marketing BD");
     await expect(body.locator(".ch-item")).toContainText("1 video added");
+    await expect.poll(saved).toBe(1);
   });
 });
 

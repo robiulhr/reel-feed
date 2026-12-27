@@ -94,6 +94,7 @@ interface CachedChannel {
   gone?: string[]; // dropped from the cache (old and weak) — still "known", so never fetched again
   noShorts?: boolean;
   rss?: string[];
+  again?: boolean; // the feed had something new that wasn't in the Shorts list (yet): read the list once more next time
   checkedAt?: number;
   full?: boolean; // an "all" channel whose whole Shorts list has been read
 }
@@ -419,14 +420,15 @@ async function main() {
     const wantAll = c.all === true && !ch.full; // read the whole list, once
     let needPlaylist = DEEP || wantAll || !ch.checkedAt || now - ch.checkedAt > FORCE_PLAYLIST_CHECK;
     const feed = await rssIds(ch.id);
+    let news: string[] = [];
     if (feed === null) {
       counts.rssFailed++;
       needPlaylist = true;
     } else {
       counts.rssOk++;
       const seen = new Set(ch.rss ?? []);
-      if (feed.some((id) => !seen.has(id))) needPlaylist = true;
-      ch.rss = feed;
+      news = feed.filter((id) => !seen.has(id));
+      if (news.length || ch.again) needPlaylist = true;
     }
     if (!needPlaylist) return;
 
@@ -466,6 +468,12 @@ async function main() {
       pages++;
       if (hitKnown && !DEEP && !wantAll) break;
     } while (pageToken && pages < (wantAll ? 400 : MAX_PAGES));
+    // Only now, with the list read: had it failed above, the next run must still see these uploads as new.
+    // Something new that isn't a Short here is mostly a long video, but the list can also be a little behind.
+    if (feed) {
+      ch.again = news.some((id) => !known.has(id)) || undefined;
+      ch.rss = feed;
+    }
     ch.checkedAt = now;
     if (wantAll && !pageToken) ch.full = true;
     ch.known = DEEP || wantAll ? [...ch.known, ...fresh.filter((id) => !ch.known.includes(id))] : [...fresh, ...ch.known];

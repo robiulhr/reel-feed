@@ -56,6 +56,7 @@ export function setup(initialChannels: unknown[] = [{ name: "Hook", handle: "@ho
   const files = new Map<string, { content: string; sha: string }>();
   files.set("me/code/channels.json", { content: b64(JSON.stringify(initialChannels)), sha: "sha0" });
   const calls: string[] = [];
+  const lastMessage = new Map<string, string>(); // the description of each file's latest save
   let shaN = 1;
 
   vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -74,7 +75,12 @@ export function setup(initialChannels: unknown[] = [{ name: "Hook", handle: "@ho
         if (!f && body.sha) return json(422, { message: "sha for new file" });
         const nf = { content: body.content, sha: `sha${shaN++}` };
         files.set(key, nf);
+        lastMessage.set(key, body.message);
         return json(200, { content: { sha: nf.sha } });
+      }
+      if (url.pathname.endsWith("/commits")) {
+        const message = lastMessage.get(`${url.pathname.split("/").slice(2, 4).join("/")}/${url.searchParams.get("path")}`);
+        return json(200, message === undefined ? [] : [{ sha: "c".repeat(40), commit: { message } }]);
       }
       if (url.pathname.endsWith("/dispatches")) return json(204);
       if (url.pathname.endsWith("/runs"))

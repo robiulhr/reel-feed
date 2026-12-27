@@ -46,10 +46,26 @@ class HttpError extends Error {
   constructor(
     public status: number,
     message: string,
+    public reason = "", // YouTube's own word for it, e.g. "commentsDisabled"
   ) {
     super(message);
   }
 }
+
+/**
+ * The small shared store (Cloudflare KV) takes 1,000 writes a day on the free plan and refuses the rest.
+ * For things that are only handy (a kept answer, a cached preview): try, and carry on without.
+ */
+async function keep(env: Env, key: string, value: string, opts?: KVNamespacePutOptions): Promise<boolean> {
+  try {
+    await env.QUOTA?.put(key, value, opts);
+    return true;
+  } catch (e) {
+    console.warn(`Couldn't keep ${key.split(":")[0]}:`, e instanceof Error ? e.message : e);
+    return false;
+  }
+}
+const forget = (env: Env, key: string) => env.QUOTA?.delete(key).catch(() => {});
 
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
@@ -80,10 +96,12 @@ export default {
  * Duplicate protection: the app sends an X-Request-Id with every change and reuses it when it
  * retries. If we've already handled that ID (double tap, retry after a timeout), we return the
  * saved answer instead of doing the work again — so a change can never be applied twice.
+ * Not for saving the data file: that happens up to once a minute, which would use up the store's daily
+ * writes, and it has its own protection (see `alreadySaved`).
  */
 async function withRequestId(req: Request, env: Env, cors: Cors, run: () => Promise<Response>): Promise<Response> {
   const rid = req.headers.get("X-Request-Id") ?? "";
-  if (req.method === "GET" || !env.QUOTA || !/^[\w-]{8,80}$/.test(rid)) return run();
+  if (req.method === "GET" || /^\/state2?$/.test(new URL(req.url).pathname) || !env.QUOTA || !/^[\w-]{8,80}$/.test(rid)) return run();
   const key = `rid:${rid}`;
   let seen = (await env.QUOTA.get(key, "json")) as { status: number; body: string } | null;
   // The first copy is still running: wait for its answer (up to ~10 s) instead of running it again.
@@ -95,20 +113,22 @@ async function withRequestId(req: Request, env: Env, cors: Cors, run: () => Prom
     if (seen.status === 0) return json({ error: "Still working on this request — check again in a moment" }, 409, cors);
     return new Response(seen.body, { status: seen.status, headers: { "Content-Type": "application/json", "X-Repeat": "1", ...cors } });
   }
-  await env.QUOTA.put(key, JSON.stringify({ status: 0, body: "" }), { expirationTtl: 600 }); // in progress
+  await keep(env, key, JSON.stringify({ status: 0, body: "" }), { expirationTtl: 600 }); // in progress
   let res: Response;
   try {
     res = await run();
   } catch (e) {
-    await env.QUOTA.delete(key); // failed — allow a real retry
+    await forget(env, key); // failed — allow a real retry
     throw e;
   }
   if (res.status >= 500) {
-    await env.QUOTA.delete(key);
+    await forget(env, key);
     return res;
   }
   const body = await res.clone().text();
-  if (body.length < 100_000) await env.QUOTA.put(key, JSON.stringify({ status: res.status, body }), { expirationTtl: 600 });
+  // can't keep the answer: don't leave "in progress" behind either, or a repeat would wait for nothing
+  if (body.length < 100_000 && !(await keep(env, key, JSON.stringify({ status: res.status, body }), { expirationTtl: 600 })))
+    await forget(env, key);
   return res;
 }
 
@@ -290,7 +310,7 @@ async function gh(env: Env, path: string, init: RequestInit = {}) {
   const exp = r.headers.get("github-authentication-token-expiration");
   if (exp && exp !== knownTokenExpiry) {
     knownTokenExpiry = exp;
-    await env.QUOTA?.put("token-exp", exp);
+    if ((await env.QUOTA?.get("token-exp")) !== exp) await keep(env, "token-exp", exp);
   }
   return r;
 }
@@ -415,12 +435,38 @@ async function writeRaw(env: Env, repo: string, path: string, base64: string, sh
 }
 
 // ---------- /state ----------
+const ridOf = (req: Request) => {
+  const rid = req.headers.get("X-Request-Id") ?? "";
+  return /^[\w-]{8,80}$/.test(rid) ? rid : "";
+};
+/** The save's description on GitHub, with the request's number at the end. */
+const saveMessage = (req: Request, message: unknown) => {
+  const rid = ridOf(req);
+  return `${String(message ?? "Sync").slice(0, 100)}${rid ? ` [${rid}]` : ""}`;
+};
+/**
+ * "Someone else saved first" may be the app's own first try: it was saved, but the answer came too late and the
+ * app asked again. Then the latest save carries this request's number, and the answer is simply "saved".
+ */
+async function alreadySaved(req: Request, env: Env): Promise<string | null> {
+  const rid = ridOf(req);
+  if (!rid) return null;
+  const r = await gh(env, `/repos/${env.DATA_REPO}/commits?path=${STATE_FILE}&per_page=1`);
+  if (!r.ok) return null;
+  const [c] = (await r.json()) as { commit: { message: string } }[];
+  if (!c?.commit.message.endsWith(`[${rid}]`)) return null;
+  const f = await gh(env, `/repos/${env.DATA_REPO}/contents/${STATE_FILE}`);
+  return f.ok ? ((await f.json()) as { sha: string }).sha : null;
+}
+
 async function putState(req: Request, env: Env, cors: Cors) {
   const body = (await req.json()) as { data?: unknown; sha?: string | null; message?: string };
   if (!body.data || typeof body.data !== "object") return json({ error: "Missing data" }, 400, cors);
   const text = JSON.stringify(body.data);
   if (text.length > 5_000_000) return json({ error: "Data too large" }, 413, cors);
-  const sha = await writeFile(env, env.DATA_REPO, STATE_FILE, text, body.sha ?? null, String(body.message ?? "Sync"));
+  const sha =
+    (await writeFile(env, env.DATA_REPO, STATE_FILE, text, body.sha ?? null, saveMessage(req, body.message))) ??
+    (await alreadySaved(req, env));
   // conflict = another device saved first; the app re-reads and merges
   if (!sha) return json({ error: "conflict" }, 409, cors);
   return json({ sha }, 200, cors);
@@ -431,7 +477,9 @@ async function putStateRaw(req: Request, env: Env, cors: Cors) {
   const body = (await req.json()) as { content?: unknown; sha?: string | null; message?: string };
   if (typeof body.content !== "string" || !body.content) return json({ error: "Missing data" }, 400, cors);
   if (body.content.length > 7_000_000) return json({ error: "Data too large" }, 413, cors); // ~5 MB of text
-  const sha = await writeRaw(env, env.DATA_REPO, STATE_FILE, body.content, body.sha ?? null, String(body.message ?? "Sync"));
+  const sha =
+    (await writeRaw(env, env.DATA_REPO, STATE_FILE, body.content, body.sha ?? null, saveMessage(req, body.message))) ??
+    (await alreadySaved(req, env));
   if (!sha) return json({ error: "conflict" }, 409, cors);
   return json({ sha }, 200, cors);
 }
@@ -456,7 +504,11 @@ async function stateVersions(env: Env, url: URL) {
         commit: { message: string; committer?: { date?: string }; author?: { date?: string } };
       }[];
       return c
-        ? { sha: c.sha, at: Date.parse(c.commit.committer?.date ?? c.commit.author?.date ?? "") || 0, msg: c.commit.message.slice(0, 120) }
+        ? {
+            sha: c.sha,
+            at: Date.parse(c.commit.committer?.date ?? c.commit.author?.date ?? "") || 0,
+            msg: c.commit.message.replace(/ \[[\w-]+\]$/, "").slice(0, 120),
+          }
         : null;
     }),
   );
@@ -626,7 +678,7 @@ async function yt(env: Env, endpoint: string, params: Record<string, string | nu
     const j = (await r.json().catch(() => ({}))) as any;
     const reason = j?.error?.errors?.[0]?.reason ?? "";
     if (/quota/i.test(reason)) throw new HttpError(429, "YouTube API daily quota is used up — try again tomorrow");
-    throw new HttpError(502, `YouTube error ${r.status}: ${j?.error?.message ?? reason}`);
+    throw new HttpError(502, `YouTube error ${r.status}: ${j?.error?.message ?? reason}`, reason);
   }
   return r.json() as Promise<any>;
 }
@@ -775,8 +827,9 @@ async function videoComments(env: Env, u: URL) {
       });
       return { items, off: false };
     } catch (e) {
-      if (e instanceof HttpError && e.status === 429) throw e;
-      return { items: [], off: true }; // comments are switched off on that video
+      // switched off on that video: worth remembering for a day. Anything else is a hiccup: say so, and ask again next time
+      if (e instanceof HttpError && e.reason === "commentsDisabled") return { items: [], off: true };
+      throw e;
     }
   });
 }
@@ -824,12 +877,20 @@ async function bump(env: Env, kind: "used" | "saved", units: number) {
   if (!env.QUOTA || !units) return;
   const day = pacificDay();
   const now = await counter(env, kind, day);
-  await env.QUOTA.put(`${kind}:${day}`, String(now + units), { expirationTtl: 10 * 86400 });
+  const ok = await keep(env, `${kind}:${day}`, String(now + units), { expirationTtl: 10 * 86400 });
+  // These units are spent but couldn't be counted: hand over the answer, and allow no more paid actions for now
+  if (!ok && kind === "used") cantCountUntil = Date.now() + 10 * 60_000;
 }
+let cantCountUntil = 0;
 
 /** Refuses a paid action if it would go over today's budget. This is the hard lock — the app's warnings are the soft one. */
 async function guard(env: Env, cost: number) {
   if (!env.QUOTA) return;
+  if (Date.now() < cantCountUntil)
+    throw new HttpError(
+      503,
+      "The server can't count YouTube units right now (its daily storage limit). Try again later — your saves still work.",
+    );
   const { budget } = await settings(env);
   const used = await counter(env, "used");
   if (used + cost > budget) {
@@ -965,7 +1026,7 @@ async function channelShorts(req: Request, env: Env) {
     }
     const shorts: MiniShort[] = (await videoStats(env, ids, used)).map(({ chId, dur, ...s }) => s);
     const result = { channel: info, shorts, units: used.units, fetchedAt: Math.floor(Date.now() / 1000) };
-    await env.QUOTA?.put(key, JSON.stringify(result), { expirationTtl: PREVIEW_TTL });
+    await keep(env, key, JSON.stringify(result), { expirationTtl: PREVIEW_TTL });
     return { ...result, cached: false, quota: await addUsed(env, used.units) };
   } catch (e) {
     await addUsed(env, used.units);
@@ -1050,10 +1111,10 @@ async function searchShorts(req: Request, env: Env) {
       ch: chs.get(chId) ?? { id: chId, name: "", thumb: "", handle: chId, subs: 0, ...suggested(["marketing"]) },
     }));
     const result = { q, results, units: used.units, fetchedAt: Math.floor(Date.now() / 1000) };
-    await env.QUOTA?.put(key, JSON.stringify(result), { expirationTtl: SEARCH_TTL });
+    await keep(env, key, JSON.stringify(result), { expirationTtl: SEARCH_TTL });
     const index = ((await env.QUOTA?.get("q:index", "json")) ?? []) as SearchIndexEntry[];
     const entry = { q, norm, at: result.fetchedAt, n: results.length };
-    await env.QUOTA?.put("q:index", JSON.stringify([entry, ...index.filter((x) => x.norm !== norm)].slice(0, 50)));
+    await keep(env, "q:index", JSON.stringify([entry, ...index.filter((x) => x.norm !== norm)].slice(0, 50)));
     return { ...result, cached: false, quota: await addUsed(env, used.units) };
   } catch (e) {
     await addUsed(env, used.units);

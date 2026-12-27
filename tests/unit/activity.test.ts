@@ -218,6 +218,38 @@ describe("syncing your changes", () => {
     expect(sync.status().unsaved).toBe(0);
   });
 
+  it("two tabs open: a change is uploaded once, and a change from a tab that was closed still goes out", async () => {
+    const one = await setup();
+    // a cloud that remembers: what was saved last is what you get
+    script.get = () => {
+      const last = puts.at(-1);
+      return { json: { data: last?.data ?? {}, sha: `s${puts.length}` } };
+    };
+    vi.resetModules();
+    const store2 = await import("../../src/store");
+    const sync2 = await import("../../src/sync");
+    sync2.startSync(() => {}); // the second tab
+    await vi.advanceTimersByTimeAsync(100);
+    puts.length = 0;
+    const tell = () => window.dispatchEvent(new StorageEvent("storage", { key: "ecomgy-reel-feed.pending" }));
+    one.store.act({ t: "learn", h: "@x", cat: "ads", d: 1 }); // adds up, so sending it twice would count it twice
+    one.store.act({ t: "save", id: "v1" });
+    one.store.flushPersist();
+    tell();
+    await vi.advanceTimersByTimeAsync(1000); // the first tab uploads
+    tell();
+    await vi.advanceTimersByTimeAsync(6 * 60_000); // the second one had plenty of time to send them again
+    expect(puts.length).toBe(1);
+
+    // now the other way round: the device holds a change of a tab that's gone
+    localStorage.setItem("ecomgy-reel-feed.pending", JSON.stringify([{ t: "hide", h: "@gone", q: "gone:1" }]));
+    tell();
+    await vi.advanceTimersByTimeAsync(6 * 60_000);
+    expect(puts.length).toBe(2);
+    expect(puts[1].data.hidden).toContain("@gone");
+    expect(store2.pending.length).toBe(0);
+  });
+
   it("four conflicts in a row is a problem to retry, not a silent success", async () => {
     const { store, sync } = await setup();
     script.put = (n) => (n <= 4 ? { status: 409, json: { error: "conflict" } } : { json: { sha: "s5" } });

@@ -215,6 +215,7 @@ async function main() {
   console.log(`Long videos: checking ${due.length} of ${active.length} channels...`);
   let newCount = 0;
   let stopped = false;
+  let failed: Error | undefined;
   try {
     await pool(due, CONCURRENCY, async ({ c, id }) => {
       if (overBudget()) {
@@ -224,9 +225,10 @@ async function main() {
       const ch = cache.channels[c.handle] ?? { known: [] };
       cache.channels[c.handle] = ch;
       const have = new Set(ch.known);
-      const fresh: string[] = [];
       const playlistId = `UULF${id.slice(2)}`;
-      const take = (j: { items?: { contentDetails?: { videoId?: string } }[] }) => {
+      // remembered page by page, together with the place we've read to: if a later page fails, nothing read is lost
+      const take = (j: { items?: { contentDetails?: { videoId?: string } }[] }, newest = false) => {
+        const fresh: string[] = [];
         for (const it of j.items ?? []) {
           const vid = it.contentDetails?.videoId;
           if (vid && !have.has(vid)) {
@@ -234,6 +236,8 @@ async function main() {
             fresh.push(vid);
           }
         }
+        ch.known = newest ? [...fresh, ...ch.known] : [...ch.known, ...fresh];
+        newCount += fresh.length;
       };
       // the newest page (new uploads): once a day, or on the first look
       if (!ch.checkedAt || ch.pages === undefined || now - ch.checkedAt >= (ch.noLong ? NO_LONG_RECHECK : CHECK_EVERY)) {
@@ -244,7 +248,7 @@ async function main() {
           return;
         }
         ch.noLong = false;
-        take(j);
+        take(j, true);
         if (ch.pages === undefined) {
           ch.pages = 1;
           ch.next = j.nextPageToken;
@@ -269,8 +273,6 @@ async function main() {
         ch.next = j.nextPageToken;
         ch.end = !j.nextPageToken;
       }
-      ch.known = [...fresh, ...ch.known];
-      newCount += fresh.length;
     });
 
     // 2. Numbers and details, by age (1 unit per 50 videos)
@@ -317,6 +319,11 @@ async function main() {
     // deleted / private videos: forget them
     for (const id of missing) delete cache.videos[id];
     for (const ch of Object.values(cache.channels)) ch.known = ch.known.filter((id) => !missing.has(id));
+  } catch (e) {
+    // The day's quota ran out, or YouTube failed: the website file is still written below from what we already
+    // have. Each publish replaces the whole site, so without the file it would have no long videos at all.
+    failed = e as Error;
+    console.log(`Long videos: ${failed.message} Using the ones we already have.`);
   } finally {
     save(); // keep progress even if the quota ran out half way
   }
@@ -443,6 +450,7 @@ async function main() {
     r.v.dur,
     ...(r.lab ? [r.lab] : []),
   ]);
+  if (failed && !videos.length) throw failed; // nothing kept from earlier runs either
   mkdirSync(OUT_DIR, { recursive: true });
   writeFileSync(
     OUT_FILE,
@@ -452,6 +460,7 @@ async function main() {
     `\nDone in ${((Date.now() - t0) / 1000).toFixed(1)}s — ${videos.length} long videos from ${outChannels.length} channels written to public/data/long.json (${guessed} categories guessed from the channel)`,
   );
   console.log(`API units used this run: ~${units} (this run's limit: ${MAX_UNITS})`);
+  if (failed) throw failed; // still show the problem in the log
 }
 
 main().catch((err) => {

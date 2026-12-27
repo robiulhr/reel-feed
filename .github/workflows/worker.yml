@@ -47,6 +47,11 @@ jobs:
       - run: npm ci
       - name: Type check
         run: npm run typecheck
+      - name: Server tests (a failure stops the deploy below)
+        working-directory: .
+        run: |
+          npm ci
+          npx vitest run --project worker
       - name: Check the token is set
         if: github.event_name != 'pull_request'
         env:

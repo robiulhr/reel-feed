@@ -8,7 +8,7 @@
  */
 import { CATEGORIES, type CatId, catLabel, normCats } from "./categories";
 import { catSummary, pickCategories } from "./catpicker";
-import { act, type FbPage, state } from "./store";
+import { act, type FbPage, fbShortId, state } from "./store";
 import * as sync from "./sync";
 import { COST, confirmCost, noteSpend, spendToast } from "./quota";
 import { busy, confirmDialog, latest, toastError } from "./ui";
@@ -1185,6 +1185,7 @@ async function removePage(p: PageRow) {
   });
   if (!ok) return;
   const copy = structuredClone(mine);
+  const saved = state.saved.slice();
   for (const m of mine) act({ t: "manDel", id: m.id });
   ctx.refreshPages();
   ctx.onFeedChange();
@@ -1193,6 +1194,8 @@ async function removePage(p: PageRow) {
     label: "Undo",
     run: () => {
       for (const m of copy) act({ t: "manAdd", v: m });
+      // back in Saved too, in the same places (top to bottom)
+      for (const [i, id] of saved.entries()) if (copy.some((m) => fbShortId(m.id) === id)) act({ t: "save", id, i });
       ctx.refreshPages();
       ctx.onFeedChange();
       renderList();

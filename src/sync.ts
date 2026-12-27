@@ -10,6 +10,7 @@ import {
   applyOp,
   fromFile,
   isImportantOp,
+  markUploaded,
   mergeInto,
   onChange,
   onImportant,
@@ -18,6 +19,7 @@ import {
   setShared,
   sharedOf,
   state,
+  takeInOtherTabs,
   toFile,
 } from "./store";
 
@@ -227,17 +229,39 @@ export async function readVersion(sha: string): Promise<any> {
 
 const device = () => (/Mobi|Android|iPhone/i.test(navigator.userAgent) ? "phone" : "computer");
 
+/**
+ * One tab talks to the cloud at a time, so two tabs never upload the same change together. Browsers without
+ * this lock, and a wait of more than 20 s (a tab that got stuck), just go ahead: changes are numbered anyway.
+ */
+async function oneTabAtATime(run: () => Promise<void>): Promise<void> {
+  if (!navigator.locks) return run();
+  let started = false;
+  try {
+    await navigator.locks.request("ecomgy-reel-feed.sync", { signal: AbortSignal.timeout(20_000) }, () => {
+      started = true;
+      return run();
+    });
+  } catch (e) {
+    if (started) throw e;
+    await run();
+  }
+}
+
 /** Pull the latest file, replay this device's pending changes on top, push back. Retries on conflicts. */
 export async function syncNow(): Promise<void> {
   if (!isConnected() || busy) return;
   busy = true;
   onUpdated();
   emit();
+  await oneTabAtATime(syncOnce);
+}
+async function syncOnce(): Promise<void> {
   let done = false;
   try {
     for (let attempt = 0; attempt < 4; attempt++) {
       const remote = await readRemote();
-
+      if (!cfg) throw new Error("Logged out");
+      takeInOtherTabs(); // what other tabs added, and what they have uploaded already
       const base = fromFile(remote.data);
       const needMerge = !cfg!.merged;
       if (needMerge) mergeInto(base, sharedOf(state));
@@ -256,7 +280,7 @@ export async function syncNow(): Promise<void> {
       if (p.status === 409) continue; // another device saved first — merge again
       if (!p.ok) throw new Error(await errorOf(p));
 
-      pending.splice(0, ops.length);
+      markUploaded(ops);
       for (const op of pending) applyOp(base, op); // changes made while uploading
       cfg!.merged = true;
       saveCfg(cfg);
@@ -370,9 +394,7 @@ export function startSync(refresh: () => void) {
     else warnUnprotected();
   });
   syncNow(); // no-op until this device is logged in
-  setInterval(() => {
-    if (!pending.length) syncNow();
-  }, PULL_EVERY_MS);
+  setInterval(() => void syncNow(), PULL_EVERY_MS); // also when something waits: it may come from a tab that's closed now
   document.addEventListener("visibilitychange", () => {
     // upload right away when you leave the page; pull when you come back
     if (document.visibilityState === "hidden" ? pending.length : true) syncNow();

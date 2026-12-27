@@ -454,11 +454,70 @@ export function migrateLocal(raw: Partial<State> & Record<string, unknown>): Sta
 }
 
 export const state: State = migrateLocal(read<Partial<State> & Record<string, unknown>>(STORAGE_KEY, {}));
+
+/** The text saved on the device under this name (null = nothing, or storage is blocked). */
+function rawOf(key: string): string | null {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+// Every waiting change has a number: which tab made it + that tab's count ("k3x9a2:14"). It lives beside the
+// change (never inside it, so it can't end up in your data) and is written with it to the device. Tabs share
+// one short note of what has been uploaded ("k3x9a2" up to 14), so no tab uploads a change a second time.
+const UPLOADED_KEY = "ecomgy-reel-feed.uploaded";
+const opIds = new WeakMap<Op, string>();
+const TAB = Math.random().toString(36).slice(2, 10);
+let opSeq = 0;
+const numberOp = (op: Op) => {
+  opIds.set(op, `${TAB}:${++opSeq}`);
+  return op;
+};
+/** Reads the list of waiting changes as written by `encodePending` (or by an older version: without numbers). */
+function decodePending(): Op[] {
+  const list = read<unknown>(PENDING_KEY, []);
+  if (!Array.isArray(list)) return [];
+  return (list as (Op & { q?: string })[]).map(({ q, ...op }, i) => {
+    opIds.set(op as Op, q ?? `${JSON.stringify(op)}:${i + 1}`); // from an older version: its own text, so every tab gives it the same number
+    return op as Op;
+  });
+}
+const encodePending = (ops: Op[]) => JSON.stringify(ops.map((op) => ({ ...op, q: opIds.get(op) })));
+const splitId = (id = "") => {
+  const at = id.lastIndexOf(":");
+  return [id.slice(0, at), Number(id.slice(at + 1))] as const;
+};
+const readUploaded = () => read<Record<string, number>>(UPLOADED_KEY, {});
+/** Leaves out the changes some tab has already uploaded. */
+function stillWaiting(ops: Op[]): Op[] {
+  const done = readUploaded();
+  return ops.filter((op) => {
+    const [tab, n] = splitId(opIds.get(op));
+    return n > (done[tab] ?? 0);
+  });
+}
+const rawPendingAtStart = rawOf(PENDING_KEY);
 /** Changes not yet uploaded to GitHub. Kept locally so nothing is lost offline. */
-export const pending: Op[] = (() => {
-  const p = read<unknown>(PENDING_KEY, []);
-  return Array.isArray(p) ? (p as Op[]) : [];
-})();
+export const pending: Op[] = stillWaiting(decodePending());
+
+/** These changes are in the cloud now: stop keeping them, in this tab and (through the shared note) in the others. */
+export function markUploaded(ops: Op[]) {
+  if (!ops.length) return;
+  const gone = new Set(ops);
+  const left = pending.filter((op) => !gone.has(op));
+  pending.splice(0, pending.length, ...left);
+  const done = readUploaded();
+  for (const op of ops) {
+    const [tab, n] = splitId(opIds.get(op));
+    done[tab] = Math.max(n, done[tab] ?? 0);
+  }
+  try {
+    localStorage.setItem(UPLOADED_KEY, JSON.stringify(Object.fromEntries(Object.entries(done).slice(-200))));
+  } catch {
+    /* storage full: another open tab may send these again */
+  }
+}
 const MAX_PENDING = 5000;
 
 /** Keeps the upload queue bounded after long offline periods: drops the least important changes first. */
@@ -481,16 +540,9 @@ let dirty = false;
 // care the last tab to save would wipe what the others added (the browser extension opens a new tab for
 // every batch of videos). So: before saving, a tab takes in whatever another tab saved since it last
 // looked (nothing is ever removed by this), and tabs hear about each other's saves at once.
-const rawOf = (key: string) => {
-  try {
-    return localStorage.getItem(key);
-  } catch {
-    return null;
-  }
-};
 /** What this tab last read from, or wrote to, the device — a different text there means another tab saved. */
 let lastState = rawOf(STORAGE_KEY);
-let lastPending = rawOf(PENDING_KEY);
+let lastPending = rawPendingAtStart;
 const otherTabListeners: (() => void)[] = [];
 /** Called (after a moment) when something from another tab was added to this one, so the screen can refresh. */
 export function onOtherTab(fn: () => void) {
@@ -500,29 +552,31 @@ const sizes = (s: State) =>
   [s.saved, s.hidden, s.bad, s.hist, s.manual, s.lists, s.fbPages, s.topics, s.playlists].map((a) => a.length).join() +
   [s.seen, s.notes, s.catFix, s.adFix, s.refFix, s.affCh].map((o) => Object.keys(o).length).join();
 
+/** Changes that must not be repeated on a copy that already has them (they add up), or never need it. */
+const NOT_AGAIN = new Set<string>(["learn", "resetLearn", "api", "activity"]);
+
 /** Adds what other tabs saved since this one last looked. Returns true if it added anything. */
-function takeInOtherTabs(): boolean {
+export function takeInOtherTabs(): boolean {
   const before = `${sizes(state)}|${pending.length}`;
   try {
     const rawState = rawOf(STORAGE_KEY);
     if (rawState && rawState !== lastState) {
       lastState = rawState;
-      mergeInto(state, sharedOf(migrateLocal(JSON.parse(rawState)))); // union: adds what's missing
+      mergeInto(state, sharedOf(migrateLocal(JSON.parse(rawState)))); // union: adds what's missing…
+      for (const op of pending) if (!NOT_AGAIN.has(op.t)) applyOp(state, op); // …but not what you just took out here
     }
+    const left = stillWaiting(pending); // another tab uploaded these for us
+    if (left.length < pending.length) pending.splice(0, pending.length, ...left);
     const rawPending = rawOf(PENDING_KEY);
     if (rawPending && rawPending !== lastPending) {
       lastPending = rawPending;
-      const ops = JSON.parse(rawPending);
-      if (Array.isArray(ops)) {
-        // changes the other tab made that this one hasn't seen (a delete, for instance): do them here too and keep them to upload
-        const known = new Set(pending.map((o) => JSON.stringify(o)));
-        for (const op of ops as Op[]) {
-          const k = JSON.stringify(op);
-          if (known.has(k)) continue;
-          known.add(k);
-          applyOp(state, op);
-          pending.push(op);
-        }
+      // changes the other tab made that this one hasn't seen (a delete, for instance): do them here too and keep them to upload
+      // (a change missing from its list proves nothing: two tabs may have written at the same moment)
+      const have = new Set(pending.map((o) => opIds.get(o)));
+      for (const op of stillWaiting(decodePending())) {
+        if (have.has(opIds.get(op))) continue;
+        applyOp(state, op);
+        pending.push(op);
       }
     }
   } catch {
@@ -539,7 +593,7 @@ function tellOtherTabListeners() {
 }
 if (typeof window !== "undefined") {
   window.addEventListener("storage", (e) => {
-    if (e.key !== null && e.key !== STORAGE_KEY && e.key !== PENDING_KEY) return;
+    if (e.key !== null && e.key !== STORAGE_KEY && e.key !== PENDING_KEY && e.key !== UPLOADED_KEY) return;
     clearTimeout(adoptTimer); // the two keys are written one after the other: look once, after both
     adoptTimer = window.setTimeout(() => {
       if (takeInOtherTabs()) tellOtherTabListeners(); // (not written back: it's already on the device)
@@ -557,7 +611,7 @@ export function onSaveFailed(fn: () => void) {
 function writeToDevice() {
   trimSeen(state);
   const a = JSON.stringify(state);
-  const b = JSON.stringify(pending);
+  const b = encodePending(pending);
   localStorage.setItem(STORAGE_KEY, a);
   lastState = a;
   localStorage.setItem(PENDING_KEY, b);
@@ -984,11 +1038,11 @@ export function onImportant(fn: (op: Op) => void) {
 export function act(op: Op, opts: { quiet?: boolean } = {}) {
   const e = opts.quiet ? null : describeOp(op, state);
   applyOp(state, op);
-  pending.push(op);
+  pending.push(numberOp(op));
   if (e) {
     const a: Op = { t: "activity", e };
     applyOp(state, a);
-    pending.push(a);
+    pending.push(numberOp(a));
   }
   capPending(pending);
   persist();

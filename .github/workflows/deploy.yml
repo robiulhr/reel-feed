@@ -20,11 +20,31 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # Automated tests — run when the app's code changes. A failure stops the deploy below,
-  # so a broken version never reaches your phone. Skipped for scheduled refreshes,
-  # "Refresh now", and channel-list edits from the app (no code changed → nothing to test).
+  # Has exactly this code passed the tests before? The fingerprint covers every file except the channel list;
+  # the test job below leaves a small note in the cache under it when everything passed.
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.code.outputs.hash }}
+      tested: ${{ steps.note.outputs.cache-hit }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: code
+        run: echo "hash=$(git ls-files -s -- . ':!channels.json' | sha256sum | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - id: note
+        uses: actions/cache/restore@v6
+        with:
+          path: .tests-passed
+          key: tests-passed-${{ steps.code.outputs.hash }}
+          lookup-only: true
+
+  # Automated tests. A failure stops the deploy below, so a broken version never reaches your phone.
+  # Scheduled refreshes, "Refresh now" and channel-list edits from the app skip them, but only when this very
+  # code has passed before (it may come from a push that failed, or one that never got its turn).
   test:
-    if: github.event_name == 'pull_request' || (github.event_name == 'push' && !startsWith(github.event.head_commit.message, 'Channels (from app)'))
+    needs: gate
+    if: github.event_name == 'pull_request' || (github.event_name == 'push' && !startsWith(github.event.head_commit.message, 'Channels (from app)')) || needs.gate.outputs.tested != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -54,11 +74,17 @@ jobs:
           name: playwright-report
           path: playwright-report
           retention-days: 7
+      - run: date > .tests-passed
+      - name: Note that this code passed
+        uses: actions/cache/save@v6
+        with:
+          path: .tests-passed
+          key: tests-passed-${{ needs.gate.outputs.code }}
 
   build:
-    needs: test
-    # run after passing tests, or when tests were skipped (scheduled refresh / channel edits)
-    if: always() && github.event_name != 'pull_request' && (needs.test.result == 'success' || needs.test.result == 'skipped')
+    needs: [gate, test]
+    # run after passing tests, or when they were skipped because this very code passed them before
+    if: always() && github.event_name != 'pull_request' && (needs.test.result == 'success' || (needs.test.result == 'skipped' && needs.gate.outputs.tested == 'true'))
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -83,7 +109,7 @@ jobs:
           YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
 
       # The long videos of the same channels (public/data/long.json). Separate from the Shorts refresh, so if it
-      # ever fails (or the day's quota is gone) the Shorts still deploy; the app then simply has no long videos yet.
+      # ever fails (or the day's quota is gone) the Shorts still deploy, with the long videos of the last good run.
       - name: Fetch long videos from YouTube
         run: npm run fetch:long
         continue-on-error: true
