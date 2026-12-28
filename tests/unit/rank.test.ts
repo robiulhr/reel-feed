@@ -2,7 +2,9 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { sortShorts, titleHas } from "../../src/explore";
 import { buildQueue, whyOf, placeOf } from "../../src/rank";
 import { emptyShared, migrateLocal, type State } from "../../src/store";
-import { makeDataset, NOW } from "../fixtures/data";
+import { parse } from "../../src/data";
+import { growing } from "../../src/dom";
+import { asFile, makeDataset, NOW } from "../fixtures/data";
 import type { Dataset } from "../../src/types";
 
 let ds: Dataset;
@@ -85,6 +87,58 @@ describe("Breakouts in views order", () => {
     expect(migrateLocal({ skip: [0, 50, 100] } as never).skip).toEqual([25, 50, 100]);
     expect(migrateLocal({ skip: [10, 20] } as never).skip).toEqual([25, 50, 100]);
     expect(migrateLocal({ skip: [1.5, 50, 100] } as never).skip).toEqual([25, 50, 100]);
+  });
+});
+
+describe("Growing", () => {
+  /** Two growing videos: a small one with a big jump, and a big one with a smaller jump. */
+  const withGrowth = (grow: boolean): Dataset => ({
+    ...ds,
+    grow,
+    videos: ds.videos.map((s, i) =>
+      i === 7
+        ? { ...s, gr: { n: 420_000, d: 3, x: 5.2, k: 6.3, ch: false } }
+        : i === 14
+          ? { ...s, gr: { n: 9000, d: 1.1, x: 140, k: 7, ch: true } }
+          : s,
+    ),
+  });
+  const run = (d: Dataset, extra: Partial<State> = {}, exclude = new Set<string>()) =>
+    buildQueue(d, { ...st, ...extra, tab: "trending" }, { ...opts(), exclude }, 10).items;
+
+  it("shows only what is growing, the strongest first; the rest follows when those are used up", () => {
+    const d = withGrowth(true);
+    const first = run(d);
+    expect(first.map((s) => s.id)).toEqual([ds.videos[14].id, ds.videos[7].id]);
+    const next = run(d, {}, new Set(first.map((s) => s.id)));
+    expect(next.length).toBe(10);
+    expect(next.every((s) => !s.gr)).toBe(true);
+  });
+  it("keeps to the filters, and never leaves an empty list because nothing under them is growing", () => {
+    const d = withGrowth(true);
+    const hidden = [ds.channels[ds.videos[14].ch].h];
+    expect(run(d, { hidden }).map((s) => s.id)).toEqual([ds.videos[7].id]);
+    const both = [...new Set([14, 7].map((i) => ds.channels[ds.videos[i].ch].h))];
+    expect(run(d, { hidden: both }).length).toBeGreaterThan(0);
+  });
+  it("is Trending as before until there's enough history", () => {
+    expect(run(withGrowth(false)).length).toBe(10);
+  });
+  it("says how much, in how long, and compared with what; only on its own tab", () => {
+    const d = withGrowth(true);
+    expect(growing(d.videos[7], d, "trending")).toBe("📈 +420K in 3 days · 5.2× its usual");
+    expect(growing(d.videos[14], d, "trending")).toBe("📈 +9K in 1 day · 100×+ its channel's usual");
+    expect(growing(d.videos[7], d, "top")).toBe("");
+    expect(growing(d.videos[7], withGrowth(false), "trending")).toBe("");
+    expect(growing(d.videos[0], d, "trending")).toBe("");
+  });
+  it("survives the published file", () => {
+    const d = parse(asFile(withGrowth(true)));
+    expect(d.grow).toBe(true);
+    expect(d.videos[7].gr).toEqual({ n: 420_000, d: 3, x: 5.2, k: 6.3, ch: false });
+    expect(d.videos[14].gr?.ch).toBe(true);
+    expect(d.videos[0].gr).toBeUndefined();
+    expect(parse(asFile(ds)).grow).toBe(false);
   });
 });
 

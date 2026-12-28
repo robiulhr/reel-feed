@@ -80,6 +80,21 @@ describe("refreshing from YouTube when YouTube has a bad moment", () => {
         expect(v.v).toBe(100);
         expect(v.g.map((x) => x[1])).toEqual([40]);
       }
+    expect(read("public/data/shorts.json").grow).toBe(0); // history has only just begun: the app shows Trending
+    // later: a week of history, and videos that jumped (the pretend YouTube always answers 100 views, so shrink the past)
+    for (const f of caches) {
+      const c = read(f);
+      c.grow = { since: 0, on: true };
+      for (const v of Object.values(c.videos) as { s: number; v: number }[]) Object.assign(v, { s: v.s - 86400, v: -5000, g: undefined });
+      writeFileSync(join(dir, f), JSON.stringify(c));
+    }
+    await run("fetch", "ok");
+    await run("fetchlong", "ok");
+    for (const f of ["shorts", "long", "starter"]) {
+      const d = read(`public/data/${f}.json`);
+      expect(d.grow).toBe(1);
+      expect(d.videos[0][16][0]).toBe(5100);
+    }
   }, 60_000);
 
   it("older long videos: a page that fails loses nothing of the pages read before it", async () => {

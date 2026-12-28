@@ -11,7 +11,7 @@ import { adTag } from "./adtype";
 import { refKey } from "./animref";
 import { chanPick } from "./chanpick";
 import { loadLong } from "./data";
-import { ago, compact, el, viewsDate } from "./dom";
+import { ago, compact, el, growing, viewsDate } from "./dom";
 import { chanBy, renderFilterBar } from "./filters";
 import { makerLine, openChannelOf, setLongSource } from "./explore";
 import { longCardEl } from "./longcard";
@@ -240,7 +240,7 @@ function shortCard(s: Short, i: number): HTMLElement {
     img,
     el("span", "home-short-t", s.t),
     makerLine(s, feed.ds, "home-short-ch"),
-    el("span", "home-short-m", viewsDate(s) + adTag(s, state)),
+    el("span", "home-short-m", growing(s, feed.ds, state.tab) || viewsDate(s) + adTag(s, state)),
   );
   // (its name is the text on it: title, views)
   return b;
@@ -254,7 +254,7 @@ function longCard(s: Short, open: () => void = () => openLong(s, longItems)): HT
     dur: s.d ? lengthLabel(s.d) : "",
     channel: ch?.n ?? "",
     avatar: ch?.thumb,
-    rest: `${compact(s.v)} views · ${ago(s.p)}${adTag(s, state)}`,
+    rest: `${growing(s, longDs, state.tab) || `${compact(s.v)} views`} · ${ago(s.p)}${adTag(s, state)}`,
     thumb,
     open,
     href: toPath({ k: "watch", v: s.id }),

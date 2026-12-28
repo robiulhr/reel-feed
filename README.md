@@ -37,7 +37,7 @@ Phone / laptop ── password login ──► /api on the site ──► Cloudf
 - **Vertical full-screen feed**: swipe (phone), scroll wheel / ↑↓ / j k (desktop). Tap = pause, double-tap = save.
 - **Tabs**
   - **For You** (default): blended recommendation (see §5).
-  - **Trending**: fastest-growing (views per day since upload).
+  - **Growing**: gaining views unusually fast in the last few days, old videos that take off again included. Each one says how much: “📈 +420K in 3 days · 5× its usual”. Needs about a week of saved view counts (from 28 Dec 2026); until then its place is **Trending** (views per day since upload), and the app changes over by itself.
   - **Breakouts**: biggest hits relative to each channel's normal views.
   - **Most viewed**: highest view count first — the best Shorts of any category, language and time range.
   - **Newest**: pure upload order.
@@ -201,6 +201,7 @@ Computed in two places:
 - **Outlier (`o`)**: views vs the channel's *median* Short views → finds hits on small channels too.
 - **Engagement (`e`)**: (likes + 3×comments) relative to views.
 - **Trending (`tr`)**: views per day since upload.
+- **Growing (`gr`, `scripts/growth.ts`)**: every time a video's numbers are read, the count it had before is kept in the cache (about one a day until one is 3 days old; never older than 28 days, YouTube's rule), so it costs no units. Growing = views gained since the count of ~3 days ago (≥ 1,000), at ≥ 1.5× its usual speed: its own average before that, or, for a video under a week old, its channel's median views spread over a week. Order: `log10(views per day) + ½·log2(times its usual, at most 64)`. Older videos that rise are read daily instead of weekly (at most 1,000 Shorts + 1,000 long videos, ~40 units a day).
 - **Categories (`k`), language (`lg`), guessed (`g`)**: see §5a.
 - **Relevance (`r`)**: keyword match on title/description (English + Bangla business words) blended with how close the Short's main category is to business (business 1, fun 0.6, Islamic 0.3).
 
@@ -208,7 +209,7 @@ Per channel it keeps the best 150 older Shorts + **every** Short from the last 6
 
 **b) In the browser (`src/rank.ts`)**
 - For You = `0.28·outlier + 0.14·engagement + 0.14·trending + 0.12·freshness + 0.12·relevance + 0.20·your-taste + NEW bonus 0.15 + randomness ≤0.18`
-- Trending = mostly trending speed; Breakouts = mostly outlier + total views; Most viewed = total views; Newest = upload time.
+- Growing = the score above, then (all seen, or not enough history yet) Trending = mostly trending speed; Breakouts = mostly outlier + total views; Most viewed = total views; Newest = upload time.
 - A Short whose main category you picked gets +0.2; a guessed one −0.15.
 - Then diversity rules (no same channel twice in a row, ≤3 per channel per 20).
 

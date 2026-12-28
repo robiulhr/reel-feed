@@ -12,7 +12,7 @@ import { historyShorts } from "./history";
 import { toast } from "./ui";
 import { announce } from "./a11y";
 import { loadLong } from "./data";
-import { ago, compact, nowSec } from "./dom";
+import { ago, compact, growing, nowSec } from "./dom";
 import { banner, els, setThumb, showEmpty, showSpinner, thumb } from "./view";
 import { playback, playerHooks, pool, resetWatch, stopClock } from "./player";
 import { closeOverlaysForPlayback, closePage, openPage, renderControls } from "./panels";
@@ -453,6 +453,8 @@ export function renderMeta() {
     if (cats.length) bits.push(`${cats.map((c) => catInfo(c)?.short ?? c).join(" / ")}${isGuessed(s, state) ? " ?" : ""}`);
     const tag = adTag(s, state);
     if (tag) bits.push(tag.slice(3));
+    const up = growing(s, feed.ds, state.tab);
+    if (up) bits.unshift(up);
   }
   els.meta.textContent = bits.join(" · ");
 }
@@ -553,6 +555,7 @@ export function setData(d: Dataset, keepExternal: boolean) {
   const fbPages = added.filter((c) => c.st === "fb").length; // rebuilt by refreshManual
   const extraShorts = keepExternal ? [...feed.byId.values()].filter((s) => !feed.libIds.has(s.id)) : [];
   ds.generatedAt = d.generatedAt;
+  ds.grow = d.grow;
   ds.units = d.units;
   ds.usage = d.usage;
   ds.videos = d.videos;

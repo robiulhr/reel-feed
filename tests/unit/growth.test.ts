@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type Counted, growthOf, remember, toWatch } from "../../scripts/growth";
+import { type Counted, growState, growthOf, growthRow, remember, toWatch } from "../../scripts/growth";
 
 const DAY = 86400;
 const NOW = 1_800_000_000;
@@ -63,6 +63,19 @@ describe("growing", () => {
   it("fewer views (a correction by YouTube) is no growth", () => {
     const less = follow(100, 7, 1, (d) => 1e6 - d * 1e4);
     expect(growthOf(less, 1, NOW)).toBeNull();
+  });
+  it("what the app gets: views, days, times its usual, score, and whether that's its channel's", () => {
+    expect(growthRow({ gain: 5, days: 2.96, x: 5.21, fresh: false, score: 6.123 })).toEqual([5, 3, 5.2, 6.12]);
+    expect(growthRow({ gain: 5, days: 1, x: 2, fresh: true, score: 6 })).toEqual([5, 1, 2, 6, 1]);
+  });
+  it("takes Trending's place after a week with enough to show, and stays", () => {
+    const a = growState(undefined, 900, NOW);
+    expect(a).toEqual({ since: NOW, on: false });
+    expect(growState(a, 900, NOW + 6 * DAY).on).toBe(false);
+    expect(growState(a, 3, NOW + 8 * DAY).on).toBe(false);
+    const on = growState(a, 60, NOW + 8 * DAY);
+    expect(on).toEqual({ since: NOW, on: true });
+    expect(growState(on, 0, NOW + 9 * DAY).on).toBe(true);
   });
   it("rising older videos are watched daily: the strongest first, and never more than the limit", () => {
     const up = (n: number) => follow(200, 7, 7, (d) => 10_000 + d * n);

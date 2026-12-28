@@ -131,6 +131,13 @@ export function buildQueue(
     recycled = pool.length > 0;
   }
 
+  // Growing: the videos that gain views unusually fast now; when you have seen those, the fastest since upload follow
+  const growing = st.tab === "trending" && !!ds.grow;
+  if (growing) {
+    const up = pool.filter((s) => s.gr);
+    if (up.length) pool = up;
+  }
+
   const breakouts = st.tab === "popular";
   // Breakouts: only Shorts with at least 1,000 views (a few views on a tiny channel is noise), unless that leaves nothing
   if (breakouts) {
@@ -155,6 +162,7 @@ export function buildQueue(
       case "top": // Most viewed: plain view count (the time range picks the period)
         return s.v;
       case "trending":
+        if (growing && s.gr) return s.gr.k + fit(s);
         return 0.65 * s.tr + 0.2 * fresh + 0.15 * s.e + fit(s) + Math.random() * 0.05;
       case "popular": // Breakouts: views compared with what the channel usually gets (or, if you chose, by views)
         return st.bk === "score" ? s.o : s.v;

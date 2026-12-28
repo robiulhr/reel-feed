@@ -55,6 +55,7 @@ export interface RawData {
   cats?: string[]; // category list the video/channel indexes refer to (missing in data from before categories)
   langs?: string[];
   lab?: string; // the special-days model the refresh used (then every video has its days, even none)
+  grow?: number; // 1 = Growing has enough history to be shown
   channels: any[];
   videos: any[][];
 }
@@ -85,6 +86,7 @@ export function parse(raw: RawData): Dataset {
     generatedAt: raw.generatedAt,
     units: raw.units ?? 0,
     usage: raw.usage ?? [],
+    grow: raw.grow === 1,
     channels,
     videos: raw.videos.map((a) => ({
       id: a[0],
@@ -107,6 +109,7 @@ export function parse(raw: RawData): Dataset {
         : { k: channels[a[1]]?.cats ?? [], lg: detectLang(a[2], "", channels[a[1]]?.bn), g: true }),
       ...(typeof a[14] === "number" && a[14] > 0 ? { d: a[14] } : {}), // long videos carry their length
       ...(raw.lab ? label(a[15]) : {}),
+      ...(Array.isArray(a[16]) ? { gr: { n: a[16][0], d: a[16][1], x: a[16][2], k: a[16][3], ch: a[16][4] === 1 } } : {}),
     })),
   };
 }

@@ -1,4 +1,5 @@
 /** Small shared helpers for building the UI and formatting numbers/times (used by every panel). */
+import type { Dataset, Short } from "./types";
 
 /** Create an element with an optional class and text. */
 export function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = "", text = ""): HTMLElementTagNameMap[K] {
@@ -44,6 +45,15 @@ export const fmtTime = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor
 
 /** Element by id (the page's fixed layout in index.html). */
 export const byId = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+
+/** "📈 +420K in 3 days · 5× its usual": how fast a video grows now. Only on Growing ("" elsewhere, or when it isn't). */
+export function growing(s: Short, ds: Dataset | null, tab: string): string {
+  const g = s.gr;
+  if (!g || !ds?.grow || tab !== "trending") return "";
+  const days = Math.max(1, Math.round(g.d));
+  const x = g.x >= 100 ? "100×+" : `${g.x >= 10 ? Math.round(g.x) : g.x}×`;
+  return `📈 +${compact(g.n)} in ${days} day${days > 1 ? "s" : ""} · ${x} ${g.ch ? "its channel's usual" : "its usual"}`;
+}
 
 /** "1.2M views · 3mo ago": a video's views and when it came out (one you added from Facebook: when you added it). */
 export const viewsDate = (s: { v: number; p: number; fb?: unknown }) =>

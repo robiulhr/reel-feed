@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
+import { asFile, makeDataset } from "../fixtures/data";
 import { closeTips, expect, gotoStart, test } from "./fixtures";
 
 const playing = (page: Page) =>
@@ -157,6 +158,36 @@ test.describe("Home", () => {
     expect([...v].sort((a, b) => b - a)).toEqual(v); // most viewed first
     await page.locator("#filtBtn").click(); // the Filters sheet (views, time, language) opens from Home as well
     await expect(page.locator(".dlg")).toContainText("views");
+  });
+
+  test("Growing takes Trending's place once there is enough history, and says how much each video grew", async ({ app: page }) => {
+    await closeTips(page);
+    await openHome(page);
+    const tab = page.locator('#tabs [data-tab="trending"]');
+    await expect(tab).toHaveText("Trending");
+    for (const f of ["shorts", "starter", "long"])
+      await page.route(`**/data/${f}.json`, async (r) => {
+        const file = asFile(makeDataset());
+        const len = f === "long" ? 600 : 0;
+        const id = (i: number, x: unknown) => (len ? `longvid${String(i).padStart(4, "0")}` : x);
+        const videos = file.videos.map((v, i) => [
+          id(i, v[0]),
+          ...v.slice(1, 14),
+          len,
+          "",
+          ...(i % 9 === 4 ? [[420_000 - i * 1000, 3, 5.2, 7 - i / 10]] : []),
+        ]);
+        await r.fulfill({ json: { ...file, grow: 1, videos } });
+      });
+    await page.evaluate(() => indexedDB.deleteDatabase("ecomgy-reel-feed"));
+    await page.reload();
+    await expect(tab).toHaveText("Growing");
+    await page.locator("#sortChip").click();
+    await page.locator("#sortMenu").getByRole("button", { name: "Growing" }).click();
+    await expect(page.locator("#sortLabel")).toHaveText("Growing");
+    await expect(page.locator("#homeRow .home-short").first()).toContainText("in 3 days · 5.2× its usual");
+    await expect(page.locator("#homeLong .hl-meta").first()).toContainText("in 3 days · 5.2× its usual");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   });
 
   test("Search and Menu in the bottom bar open their pages over Home; Back returns", async ({ app: page }) => {

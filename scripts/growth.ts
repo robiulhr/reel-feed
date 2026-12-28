@@ -67,6 +67,29 @@ export function growthOf(v: Counted, usualViews: number, now: number): Growth | 
   return { gain, days, x, fresh, score };
 }
 
+/** For the website file: [views gained, in days, times its usual, score, 1 = compared with its channel (a new video)]. */
+export const growthRow = (g: Growth) => [
+  g.gain,
+  Math.round(g.days * 10) / 10,
+  Math.round(g.x * 10) / 10,
+  Math.round(g.score * 100) / 100,
+  ...(g.fresh ? [1] : []),
+];
+
+/** What a cache remembers about it: when its history began, and whether Growing has taken Trending's place. */
+export interface GrowState {
+  since: number;
+  on?: boolean;
+}
+/**
+ * Growing takes the place of Trending in the app once there is about a week of history (an older video is read weekly,
+ * so before that only new ones can be told) and enough to show. From then on it stays.
+ */
+export function growState(old: GrowState | undefined, found: number, now: number): GrowState {
+  const since = old?.since ?? now;
+  return { since, on: old?.on || (now - since >= 7 * DAY && found >= 50) };
+}
+
 /**
  * Older videos that are rising: their numbers are read daily instead of every week or two. The strongest `max` of
  * the ones older than `minAge` (seconds; younger ones are read often anyway).

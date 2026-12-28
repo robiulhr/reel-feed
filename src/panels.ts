@@ -715,6 +715,14 @@ export function renderControls() {
     b.classList.toggle("on", on);
     b.setAttribute("aria-pressed", String(on));
   };
+  // Growing takes Trending's place once the refreshes have kept view counts for about a week (scripts/growth.ts)
+  const third = els.tabs.querySelector<HTMLButtonElement>('[data-tab="trending"]');
+  if (third) {
+    third.textContent = feed.ds.grow ? "Growing" : "Trending";
+    third.title = feed.ds.grow
+      ? "Gaining views unusually fast in the last days"
+      : "Most views per day since upload. Growing takes this place once about a week of view counts is saved";
+  }
   els.tabs.querySelectorAll<HTMLButtonElement>("button").forEach((b) => {
     mark(b, b.dataset.tab === state.tab);
   });

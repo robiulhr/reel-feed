@@ -22,7 +22,7 @@ import { CAT_IDS, type CatId, detectLang, LANG_CODES, normCats } from "../src/ca
 import { channelNoise, channelPrior, ownBrand, pickCats, type Prior, type Scores, textScores } from "../src/classify";
 import { isoSeconds } from "./duration";
 import { labelFor, loadLabels } from "./labelmodel";
-import { remember, type Seen, toWatch } from "./growth";
+import { type Growth, type GrowState, growState, growthOf, growthRow, remember, type Seen, toWatch } from "./growth";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const ENV_FILE = join(ROOT, ".env");
@@ -97,6 +97,7 @@ interface LongVideo {
 interface LongCache {
   channels: Record<string, LongChannel>;
   videos: Record<string, LongVideo>;
+  grow?: GrowState;
 }
 
 function readKey(): string | undefined {
@@ -347,6 +348,7 @@ async function main() {
     lg: number;
     g: boolean;
     lab: string;
+    gr: Growth | null; // growing right now (growth.ts)
   }[] = [];
   let guessed = 0;
   const labels = loadLabels(ROOT);
@@ -370,6 +372,7 @@ async function main() {
         o: Math.log((v.v + 1) / (med + 1)),
         tr: Math.log1p(v.v / ageDays),
         e: (v.l + 3 * v.c + 1) / (v.v + 100),
+        gr: growthOf(v, med, now),
       };
     });
     const best = new Set(
@@ -378,7 +381,7 @@ async function main() {
         .slice(0, c.all ? scored.length : KEEP_PER_CHANNEL)
         .map((s) => s.id),
     );
-    const kept = scored.filter((s) => best.has(s.id) || s.ageDays <= KEEP_RECENT_DAYS);
+    const kept = scored.filter((s) => best.has(s.id) || s.ageDays <= KEEP_RECENT_DAYS || s.gr);
 
     const texts = vids.map(([, v]) => ({ title: v.t, desc: v.d, tags: v.tg, topics: v.tp, ytCat: v.yc }));
     const noise = channelNoise(texts);
@@ -424,6 +427,7 @@ async function main() {
         o: s.o,
         e: s.e,
         tr: s.tr,
+        gr: s.gr,
         k: sorted.cats.map((k) => CAT_IDS.indexOf(k)),
         lg: LANG_CODES.indexOf(langs.get(s.id) ?? "en"),
         g: sorted.guessed,
@@ -436,7 +440,7 @@ async function main() {
   const eP = percentiles(rows.map((r) => r.e));
   const tP = percentiles(rows.map((r) => r.tr));
   // [id, channel, title, published, views, likes, comments, outlier, engagement, trending, relevance,
-  //  categories, language, guessed, length in seconds, special days | ad type (only when there are some)]
+  //  categories, language, guessed, length in seconds, special days | ad type, growing: growthRow (the last two only when there are some)]
   const videos = rows.map((r, i) => [
     r.id,
     r.ch,
@@ -453,13 +457,24 @@ async function main() {
     r.lg,
     r.g ? 1 : 0,
     r.v.dur,
-    ...(r.lab ? [r.lab] : []),
+    ...(r.gr ? [r.lab, growthRow(r.gr)] : r.lab ? [r.lab] : []),
   ]);
   if (failed && !videos.length) throw failed; // nothing kept from earlier runs either
+  cache.grow = growState(cache.grow, rows.filter((r) => r.gr).length, now);
+  save();
   mkdirSync(OUT_DIR, { recursive: true });
   writeFileSync(
     OUT_FILE,
-    JSON.stringify({ generatedAt: now, units, lab: labels.made, cats: CAT_IDS, langs: LANG_CODES, channels: outChannels, videos }),
+    JSON.stringify({
+      generatedAt: now,
+      units,
+      lab: labels.made,
+      cats: CAT_IDS,
+      langs: LANG_CODES,
+      grow: cache.grow.on ? 1 : 0,
+      channels: outChannels,
+      videos,
+    }),
   );
   console.log(
     `\nDone in ${((Date.now() - t0) / 1000).toFixed(1)}s — ${videos.length} long videos from ${outChannels.length} channels written to public/data/long.json (${guessed} categories guessed from the channel)`,

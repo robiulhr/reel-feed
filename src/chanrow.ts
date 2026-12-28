@@ -125,7 +125,9 @@ function channelsFor({ fresh, key, pick, shorts, long, longItems }: HomeNow): Ch
       passes: feedFilter(ds, state),
     });
     const flip = state.rev ? -1 : 1;
-    const by = state.tab === "newest" ? (s: Short) => flip * s.p : (s: Short) => flip * s.v;
+    // (Growing: the channels with something growing first, then by views)
+    const up = (s: Short) => (state.tab === "trending" && feed.ds.grow && s.gr ? s.gr.k * 1e12 : 0);
+    const by = state.tab === "newest" ? (s: Short) => flip * s.p : (s: Short) => up(s) + flip * s.v;
     return orderChannels([from(feed.ds, shorts, 240), ...(long ? [from(long, longItems, 300)] : [])], by);
   } finally {
     chanPick.on = on;

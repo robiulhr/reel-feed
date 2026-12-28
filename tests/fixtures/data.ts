@@ -160,6 +160,7 @@ export function asFile(ds: Dataset) {
     usage: ds.usage,
     cats: CAT_IDS,
     langs: LANG_CODES,
+    ...(ds.grow ? { grow: 1 } : {}),
     channels: ds.channels.map((c) => ({ ...c, mix: c.mix.map(([k, pct]) => [CAT_IDS.indexOf(k), pct]) })),
     videos: ds.videos.map((s) => [
       s.id,
@@ -176,6 +177,7 @@ export function asFile(ds: Dataset) {
       s.k.map((c) => CAT_IDS.indexOf(c)),
       LANG_CODES.indexOf(s.lg),
       s.g ? 1 : 0,
+      ...(s.gr ? [0, "", [s.gr.n, s.gr.d, s.gr.x, s.gr.k, ...(s.gr.ch ? [1] : [])]] : []),
     ]),
   };
 }

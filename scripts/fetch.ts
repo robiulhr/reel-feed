@@ -23,7 +23,7 @@ import { fileURLToPath } from "node:url";
 import { labelFor, loadLabels } from "./labelmodel";
 import { CAT_IDS, type CatId, detectLang, type GroupId, groupOf, LANG_CODES, normCats } from "../src/categories";
 import { channelNoise, channelPrior, ownBrand, pickCats, type Prior, type Scores, textScores, withAiLabel } from "../src/classify";
-import { remember, type Seen, toWatch } from "./growth";
+import { type Growth, type GrowState, growState, growthOf, growthRow, remember, type Seen, toWatch } from "./growth";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const ENV_FILE = join(ROOT, ".env");
@@ -121,6 +121,7 @@ interface Cache {
   channels: Record<string, CachedChannel>;
   videos: Record<string, CachedVideo>;
   usage?: UsageRun[];
+  grow?: GrowState;
 }
 
 /** What each API call was for — shown on the app's API usage page. */
@@ -555,6 +556,7 @@ async function main() {
     lg: number; // language index
     g: boolean; // categories guessed (nothing in the video's own text)
     lab: string; // special days | ad type (days/: the AI's label, else the built-in model's)
+    gr: Growth | null; // growing right now (growth.ts)
   }[] = [];
   const sortStats = { confident: 0, ai: 0, guessed: 0, none: 0 };
   let pruned = 0;
@@ -606,6 +608,7 @@ async function main() {
         o: Math.log((v.v + 1) / (med + 1)),
         tr: Math.log1p(v.v / ageDays),
         e: (v.l + 3 * v.c + 1) / (v.v + 100),
+        gr: growthOf(v, med, now),
       };
     });
     const best = new Set(
@@ -615,12 +618,12 @@ async function main() {
         .map((s) => s.id),
     );
     // (a Short with 1M+ views stays whatever its score: the channel's 150 best by "better than usual" would drop big old ones)
-    const kept = scored.filter((s) => best.has(s.id) || s.ageDays <= KEEP_RECENT_DAYS || s.v.v >= BIG_VIEWS);
+    const kept = scored.filter((s) => best.has(s.id) || s.ageDays <= KEEP_RECENT_DAYS || s.v.v >= BIG_VIEWS || s.gr);
     // Cache pruning: beyond the channel's best CACHE_PER_CHANNEL, old Shorts leave the cache
     const ranked = [...scored].sort((a, b) => b.o + b.tr - (a.o + a.tr));
     const drop = ranked
       .slice(c.all ? ranked.length : CACHE_PER_CHANNEL)
-      .filter((s) => s.ageDays > KEEP_RECENT_DAYS && !best.has(s.id) && s.v.v < BIG_VIEWS);
+      .filter((s) => s.ageDays > KEEP_RECENT_DAYS && !best.has(s.id) && s.v.v < BIG_VIEWS && !s.gr);
     if (drop.length) {
       const ids = new Set(drop.map((s) => s.id));
       for (const id of ids) delete cache.videos[id];
@@ -673,6 +676,7 @@ async function main() {
         o: s.o,
         e: s.e,
         tr: s.tr,
+        gr: s.gr,
         r: 0.5 * s.v.kw + 0.5 * (group ? GROUP_REL[group] : 0.4),
         k: sorted.cats.map((c) => CAT_IDS.indexOf(c)),
         lg: LANG_CODES.indexOf(langs.get(s.id) ?? "en"),
@@ -682,6 +686,11 @@ async function main() {
     }
   }
 
+  const growing = rows.filter((r) => r.gr).length;
+  cache.grow = growState(cache.grow, growing, now);
+  console.log(
+    `Growing: ${growing} Shorts (history since ${new Date(cache.grow.since * 1000).toISOString().slice(0, 10)}, ${cache.grow.on ? "shown" : "still collecting: the app shows Trending"})`,
+  );
   if (pruned) {
     saveCache();
     console.log(`Cache: dropped ${pruned} old, weak Shorts (beyond each channel's best ${CACHE_PER_CHANNEL})`);
@@ -691,7 +700,7 @@ async function main() {
   const eP = percentiles(rows.map((r) => r.e));
   const tP = percentiles(rows.map((r) => r.tr));
   // [id, channel, title, published, views, likes, comments, outlier, engagement, trending, relevance,
-  //  categories, language, guessed, (0 = no length: Shorts), special days | ad type (only when there are some)]
+  //  categories, language, guessed, (0 = no length: Shorts), special days | ad type, growing: growthRow (the last three only when there are some)]
   const videos = rows.map((r, i) => [
     r.id,
     r.ch,
@@ -707,7 +716,7 @@ async function main() {
     r.k,
     r.lg,
     r.g ? 1 : 0,
-    ...(r.lab ? [0, r.lab] : []),
+    ...(r.gr ? [0, r.lab, growthRow(r.gr)] : r.lab ? [0, r.lab] : []),
   ]);
   const withLab = rows.filter((r) => r.lab).length;
   console.log(
@@ -716,7 +725,7 @@ async function main() {
 
   mkdirSync(OUT_DIR, { recursive: true });
   const usage = recordUsage(true);
-  const lists = { cats: CAT_IDS, langs: LANG_CODES };
+  const lists = { cats: CAT_IDS, langs: LANG_CODES, grow: cache.grow.on ? 1 : 0 };
   writeFileSync(OUT_FILE, JSON.stringify({ generatedAt: now, units, usage, ...lists, lab: labels.made, channels: outChannels, videos }));
 
   // Small files for a fast first start on weak networks:

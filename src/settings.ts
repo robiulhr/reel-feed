@@ -52,7 +52,7 @@ export function renderAbout(body: HTMLElement, opts: { showTips: () => void }) {
   const own = el(
     "p",
     "ch-note",
-    "The feed order (For You, Trending…), the topics and the scores are worked out by this app from YouTube’s public numbers. They are this app’s own, not YouTube’s.",
+    "The feed order (For You, Growing…), the topics and the scores are worked out by this app from YouTube’s public numbers. They are this app’s own, not YouTube’s.",
   );
   const priv = el("p", "ch-note");
   priv.append(
