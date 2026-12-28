@@ -22,6 +22,7 @@ import { CAT_IDS, type CatId, detectLang, LANG_CODES, normCats } from "../src/ca
 import { channelNoise, channelPrior, ownBrand, pickCats, type Prior, type Scores, textScores } from "../src/classify";
 import { isoSeconds } from "./duration";
 import { labelFor, loadLabels } from "./labelmodel";
+import { remember, type Seen, toWatch } from "./growth";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const ENV_FILE = join(ROOT, ".env");
@@ -50,6 +51,7 @@ const LIMIT = Number(process.argv.find((a) => a.startsWith("--limit="))?.slice(8
 const MAX_UNITS = 3000; // this run's share of the daily quota
 const CHECK_EVERY = 20 * 3600; // each channel's playlist about once a day
 const NO_LONG_RECHECK = 7 * DAY; // a channel with no long videos is looked at again weekly
+const WATCH_RISING = 1000; // long videos that are growing are read daily, at most this many (20 units a day)
 const KEEP_PER_CHANNEL = 80;
 const TARGET_PAGES = 8; // dig back through each channel's last 400 long videos (1 unit per page of 50)
 const PAGES_PER_RUN = 4; // ...at most this many pages per channel per run, and
@@ -90,6 +92,7 @@ interface LongVideo {
   tg?: string[];
   tp?: string[];
   yc?: number;
+  g?: Seen[]; // earlier view counts of the last days (growth.ts)
 }
 interface LongCache {
   channels: Record<string, LongChannel>;
@@ -278,9 +281,10 @@ async function main() {
     // 2. Numbers and details, by age (1 unit per 50 videos)
     const owner = new Map<string, string>();
     for (const { c } of active) for (const id of cache.channels[c.handle]?.known ?? []) owner.set(id, c.handle);
+    const rising = toWatch(Object.entries(cache.videos), 7 * DAY, WATCH_RISING);
     const needStats = [...owner.keys()].filter((id) => {
       const v = cache.videos[id];
-      return !v || now - v.s >= statsInterval(now - v.p);
+      return !v || now - v.s >= (rising.has(id) ? 20 * 3600 : statsInterval(now - v.p));
     });
     needStats.sort((a, b) => (cache.videos[a]?.s ?? 0) - (cache.videos[b]?.s ?? 0)); // the stalest first, so a run that stops early never leaves the oldest numbers behind
     console.log(`Long videos: updating ${needStats.length} of ${owner.size} (${newCount} new)...`);
@@ -313,6 +317,7 @@ async function main() {
           tg: ((it.snippet?.tags ?? []) as string[]).slice(0, 25).map((x) => x.slice(0, 60)),
           tp: ((it.topicDetails?.topicCategories ?? []) as string[]).map((u) => decodeURIComponent(u.split("/wiki/")[1] ?? u)),
           yc: Number(it.snippet?.categoryId) || undefined,
+          g: remember(cache.videos[it.id], now),
         };
       }
     });

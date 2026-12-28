@@ -63,6 +63,25 @@ describe("refreshing from YouTube when YouTube has a bad moment", () => {
     expect(read("data/cache.json").channels["@a"].again).toBeUndefined();
   }, 60_000);
 
+  it("the view counts of the last look are kept, for Shorts and long videos (Growing is worked out from them)", async () => {
+    const caches = ["data/cache.json", "data/long-cache.json"];
+    await run("fetch", "ok");
+    await run("fetchlong", "ok");
+    // a day later
+    for (const f of caches) {
+      const c = read(f);
+      for (const v of Object.values(c.videos) as { s: number; v: number }[]) Object.assign(v, { s: v.s - 86400, v: 40 });
+      writeFileSync(join(dir, f), JSON.stringify(c));
+    }
+    await run("fetch", "ok");
+    await run("fetchlong", "ok");
+    for (const f of caches)
+      for (const v of Object.values(read(f).videos) as { v: number; g: number[][] }[]) {
+        expect(v.v).toBe(100);
+        expect(v.g.map((x) => x[1])).toEqual([40]);
+      }
+  }, 60_000);
+
   it("older long videos: a page that fails loses nothing of the pages read before it", async () => {
     await run("fetch", "ok");
     await run("fetchlong", "digfail");

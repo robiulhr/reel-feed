@@ -23,6 +23,7 @@ import { fileURLToPath } from "node:url";
 import { labelFor, loadLabels } from "./labelmodel";
 import { CAT_IDS, type CatId, detectLang, type GroupId, groupOf, LANG_CODES, normCats } from "../src/categories";
 import { channelNoise, channelPrior, ownBrand, pickCats, type Prior, type Scores, textScores, withAiLabel } from "../src/classify";
+import { remember, type Seen, toWatch } from "./growth";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const ENV_FILE = join(ROOT, ".env");
@@ -50,6 +51,7 @@ const BIG_VIEWS = 1_000_000; // Shorts at or above this are always kept
 const KEEP_PER_CHANNEL = 150; // best older Shorts kept per channel
 const KEEP_RECENT_DAYS = 60; // every Short newer than this is kept
 const CACHE_PER_CHANNEL = 400; // older Shorts beyond a channel's best 400 are dropped from the cache
+const WATCH_RISING = 1000; // older Shorts that are growing are read daily, at most this many (20 units a day)
 const MAX_GONE = 5000; // dropped ids remembered per channel
 const CONCURRENCY = 8;
 const DAY = 86400;
@@ -113,6 +115,7 @@ interface CachedVideo {
   tg?: string[]; // the creator's tags; undefined = not fetched yet (filled in once by the next run)
   tp?: string[]; // YouTube's own topics ("Religion", "Knowledge"…); undefined = not fetched yet
   yc?: number; // YouTube video category id (23 = Comedy…)
+  g?: Seen[]; // earlier view counts of the last days (growth.ts)
 }
 interface Cache {
   channels: Record<string, CachedChannel>;
@@ -483,9 +486,11 @@ async function main() {
   // 4. Stats, refreshed by age (1 unit per 50 Shorts)
   const owner = new Map<string, string>();
   for (const [c, ch] of active) for (const id of ch.known) owner.set(id, c.handle);
+  const rising = toWatch(Object.entries(cache.videos), 60 * DAY, WATCH_RISING);
   const due = [...owner.keys()].filter((id) => {
     const v = cache.videos[id];
-    return !v || v.tg === undefined || v.tp === undefined || now - (v.s ?? 0) >= statsInterval(now - v.p);
+    if (!v || v.tg === undefined || v.tp === undefined) return true;
+    return now - (v.s ?? 0) >= (rising.has(id) ? 20 * 3600 : statsInterval(now - v.p));
   });
   console.log(`Updating stats for ${due.length} of ${owner.size} Shorts (${newCount} new)...`);
   counts.statsRefreshed = due.length;
@@ -513,6 +518,7 @@ async function main() {
         tg: ((it.snippet?.tags ?? []) as string[]).slice(0, 25).map((x) => x.slice(0, 60)),
         tp: ((it.topicDetails?.topicCategories ?? []) as string[]).map((u) => decodeURIComponent(u.split("/wiki/")[1] ?? u)),
         yc: Number(it.snippet?.categoryId) || undefined,
+        g: remember(cache.videos[it.id], now),
       };
     }
   });
